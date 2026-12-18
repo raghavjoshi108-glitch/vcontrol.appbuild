@@ -822,8 +822,7 @@
     }
     if (filesBar) {
       const detected = [];
-      const rx = /===FILE:\s*([^
-=]+?)===/g;
+      const rx = /===FILE:\s*([^\r\n=]+?)===/g;
       let m;
       while ((m = rx.exec(fullText)) !== null) detected.push(m[1].trim());
       if (detected.length) {
@@ -836,8 +835,7 @@
     }
     if (box) {
       // Show latest 1800 characters for smooth 60fps scrolling on mobile
-      const preview = fullText.length > 1800 ? '...
-' + fullText.slice(-1800) : fullText;
+      const preview = fullText.length > 1800 ? '...\n' + fullText.slice(-1800) : fullText;
       box.textContent = preview || 'Waiting for first token...';
       box.scrollTop = box.scrollHeight;
     }
@@ -902,8 +900,7 @@
           const { value, done } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split(/?
-/);
+          const lines = buffer.split(/\r?\n/);
           buffer = lines.pop() || '';
 
           for (const line of lines) {
@@ -959,8 +956,7 @@
           const { value, done } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split(/?
-/);
+          const lines = buffer.split(/\r?\n/);
           buffer = lines.pop() || '';
 
           for (const line of lines) {
