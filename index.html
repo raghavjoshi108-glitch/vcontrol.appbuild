@@ -80,7 +80,7 @@
           <span class="text-[7px] tracking-[0.36em] text-slate-400 uppercase pl-1 mt-0.5 hidden sm:block">CONNECT TO CONTROL</span>
         </div>
         <span class="px-2 py-0.5 rounded-md bg-blue-600 text-[10px] font-bold tracking-wider text-white uppercase shadow-sm">APPBUILD</span>
-        <span class="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-medium text-slate-400">v4.2</span>
+        <span class="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-medium text-slate-400">v4.3</span>
       </div>
 
       <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
@@ -117,6 +117,12 @@
         class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 items-center gap-1.5 transition">
         <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
         <span class="hidden md:inline">Export ZIP</span>
+      </button>
+
+      <button onclick="reloadApp()" title="Reload App"
+        class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 flex items-center gap-1.5 transition">
+        <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-blue-400"></i>
+        <span class="hidden lg:inline">Reload</span>
       </button>
 
       <button onclick="switchTab('vault')" title="Settings & Vault"
@@ -161,7 +167,13 @@
     <aside class="hidden md:flex w-60 lg:w-64 bg-[#0E1422] border-r border-slate-800/80 flex-col shrink-0">
       <div class="p-3 flex-1 overflow-y-auto space-y-4">
         <div>
-          <div class="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Projects &amp; Files</div>
+          <div class="px-2 flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Projects &amp; Files</span>
+            <button onclick="addNewFile()" title="Add New File to Active Project"
+              class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/35 flex items-center gap-1 transition">
+              <i data-lucide="file-plus" class="w-3 h-3"></i> Add File
+            </button>
+          </div>
           <div id="sidebar-project-tree" class="space-y-1"></div>
         </div>
       </div>
@@ -218,12 +230,38 @@
               </button>
             </div>
 
+            <!-- Edit Prompt Banner (shown when editing a previous instruction) -->
+            <div id="edit-prompt-banner" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between gap-2 text-[11px] text-amber-200">
+              <span class="flex items-center gap-1.5 truncate">
+                <i data-lucide="pencil" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+                <span class="truncate">Editing previous prompt — press Plan / Go to update &amp; re-run</span>
+              </span>
+              <button onclick="cancelEditPrompt()" class="px-2 py-0.5 rounded-md bg-slate-900/70 hover:bg-slate-800 text-slate-200 font-semibold shrink-0">Cancel</button>
+            </div>
+
+            <!-- Attached Files Strip -->
+            <div id="attached-files-bar" class="hidden flex flex-wrap gap-1.5"></div>
+
+            <!-- Hidden File Upload Input -->
+            <input id="file-attach-input" type="file" multiple class="hidden"
+              accept=".html,.htm,.css,.js,.ts,.tsx,.jsx,.json,.txt,.md,.csv,.svg,.xml,.py"
+              onchange="handleFileAttach(event)" />
+
             <!-- Composer Bar -->
-            <div class="p-1.5 rounded-2xl bg-[#131A2B] border border-slate-700/80 focus-within:border-blue-500/70 flex items-center gap-2 shadow-xl transition">
-              <button onclick="openNewProjectModal()" title="New Project" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition shrink-0">
-                <i data-lucide="folder-plus" class="w-4 h-4"></i>
+            <div class="p-1.5 rounded-2xl bg-[#131A2B] border border-slate-700/80 focus-within:border-blue-500/70 flex items-center gap-1 sm:gap-1.5 shadow-xl transition">
+              <button onclick="triggerFileAttach()" title="Attach / Upload File to Project & Prompt"
+                class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition shrink-0">
+                <i data-lucide="paperclip" class="w-4 h-4"></i>
               </button>
-              <input id="chat-input" type="text" placeholder="Describe your app or ask for a change..."
+              <button onclick="toggleVoiceTyping()" id="voice-mic-btn" title="Voice Typing (Speak your prompt)"
+                class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition shrink-0">
+                <i data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+              <button onclick="addNewFile()" title="Create New Code File"
+                class="hidden sm:flex p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition shrink-0">
+                <i data-lucide="file-plus" class="w-4 h-4"></i>
+              </button>
+              <input id="chat-input" type="text" placeholder="Describe your app, speak, or attach a file..."
                 class="flex-1 bg-transparent py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none min-w-0"
                 onkeydown="if(event.key==='Enter') handleSend()" />
 
@@ -486,6 +524,11 @@
   let activeAbortController = null;
   let streamTimerInterval = null;
   let streamStartMs = 0;
+  let editingMessageIndex = null;
+  let attachedFiles = []; // [{ name, content }]
+  let speechRecognition = null;
+  let isListening = false;
+  let voiceBaseText = '';
 
   const THINKING_META = {
     AUTO:   { label: 'Auto',     badge: '✨ Auto (Smart)',    cls: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' },
@@ -1014,20 +1057,208 @@
     }
   }
 
+  // ================= RELOAD, VOICE TYPING, FILE ATTACH & EDIT PROMPT =================
+  function reloadApp() {
+    persist();
+    toast('Reloading V-CONTROL AppBuild...');
+    setTimeout(() => window.location.reload(), 180);
+  }
+
+  function triggerFileAttach() {
+    const inp = document.getElementById('file-attach-input');
+    if (inp) {
+      inp.value = '';
+      inp.click();
+    }
+  }
+
+  function handleFileAttach(event) {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    const proj = getProject();
+
+    files.forEach(file => {
+      if (file.size > 512 * 1024) {
+        toast(`${file.name} is too large (max 512 KB)`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || '');
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._/-]/g, '_');
+        // Save directly into project files so it appears in sidebar & Code Editor
+        proj.files[cleanName] = content;
+        activeFile = cleanName;
+        // Also attach as context chip for the next prompt
+        const existingIdx = attachedFiles.findIndex(f => f.name === cleanName);
+        if (existingIdx >= 0) attachedFiles[existingIdx].content = content;
+        else attachedFiles.push({ name: cleanName, content });
+
+        persist();
+        renderSidebar();
+        updateHeaderAndBadges();
+        renderAttachedFilesBar();
+        toast(`Added ${cleanName} to project & prompt`);
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  function removeAttachedFile(idx) {
+    attachedFiles.splice(idx, 1);
+    renderAttachedFilesBar();
+  }
+
+  function renderAttachedFilesBar() {
+    const bar = document.getElementById('attached-files-bar');
+    if (!bar) return;
+    if (!attachedFiles.length) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+    bar.classList.remove('hidden');
+    bar.innerHTML = attachedFiles.map((f, idx) => `
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/35 text-[11px] font-mono text-blue-200">
+        <span>📎 ${escHtml(f.name)}</span>
+        <button onclick="removeAttachedFile(${idx})" class="text-slate-400 hover:text-red-300 font-sans font-bold" title="Remove attachment">×</button>
+      </span>
+    `).join('');
+  }
+
+  function updateVoiceButtonUI() {
+    const btn = document.getElementById('voice-mic-btn');
+    if (!btn) return;
+    if (isListening) {
+      btn.className = 'p-2 rounded-xl bg-red-500/20 text-red-400 border border-red-500/50 animate-pulse transition shrink-0';
+      btn.title = 'Stop Voice Typing';
+    } else {
+      btn.className = 'p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition shrink-0';
+      btn.title = 'Voice Typing (Speak your prompt)';
+    }
+  }
+
+  function toggleVoiceTyping() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      toast('Voice typing is not supported in this browser (use Chrome/Edge/Safari).');
+      return;
+    }
+
+    if (isListening && speechRecognition) {
+      speechRecognition.stop();
+      return;
+    }
+
+    const input = document.getElementById('chat-input');
+    voiceBaseText = input.value.trim();
+
+    speechRecognition = new SpeechRec();
+    speechRecognition.lang = 'en-IN';
+    speechRecognition.continuous = true;
+    speechRecognition.interimResults = true;
+
+    speechRecognition.onstart = () => {
+      isListening = true;
+      updateVoiceButtonUI();
+      toast('Listening... speak your app instruction');
+    };
+
+    speechRecognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      input.value = (voiceBaseText ? voiceBaseText + ' ' : '') + transcript.trim();
+      input.focus();
+    };
+
+    speechRecognition.onerror = (event) => {
+      isListening = false;
+      updateVoiceButtonUI();
+      if (event.error === 'not-allowed') {
+        toast('Microphone permission denied. Allow mic access in browser settings.');
+      } else if (event.error !== 'aborted') {
+        toast('Voice typing error: ' + event.error);
+      }
+    };
+
+    speechRecognition.onend = () => {
+      isListening = false;
+      updateVoiceButtonUI();
+    };
+
+    try {
+      speechRecognition.start();
+    } catch {
+      isListening = false;
+      updateVoiceButtonUI();
+    }
+  }
+
+  function startEditPrompt(msgIdx) {
+    if (isBusy) return;
+    const proj = getProject();
+    const msg = proj.messages[msgIdx];
+    if (!msg || msg.role !== 'user') return;
+
+    editingMessageIndex = msgIdx;
+    const input = document.getElementById('chat-input');
+    input.value = msg.rawText || msg.text || '';
+    input.focus();
+    document.getElementById('edit-prompt-banner').classList.remove('hidden');
+    toast('Loaded prompt for editing');
+  }
+
+  function cancelEditPrompt() {
+    editingMessageIndex = null;
+    document.getElementById('edit-prompt-banner').classList.add('hidden');
+    document.getElementById('chat-input').value = '';
+  }
+
   async function handleSend() {
     if (isBusy) return;
+    if (isListening && speechRecognition) {
+      speechRecognition.stop();
+    }
     const input = document.getElementById('chat-input');
     const rawPrompt = input.value.trim();
-    if (!rawPrompt) return;
+    if (!rawPrompt && attachedFiles.length === 0) return;
     input.value = '';
 
     const proj = getProject();
-    const { clean, count } = redactSecrets(rawPrompt);
+    const attachNames = attachedFiles.map(f => f.name);
+    let combinedPrompt = rawPrompt || `Please inspect and use the attached file(s): ${attachNames.join(', ')}`;
+    if (attachedFiles.length > 0) {
+      const attachContext = attachedFiles
+        .map(f => `\n--- ATTACHED FILE: ${f.name} ---\n${f.content.slice(0, 6000)}`)
+        .join('\n');
+      combinedPrompt = combinedPrompt + '\n' + attachContext;
+    }
+
+    const { clean, count } = redactSecrets(combinedPrompt);
+    const { clean: cleanDisplay } = redactSecrets(rawPrompt || `Attached: ${attachNames.join(', ')}`);
+    const displayText = cleanDisplay +
+      (attachNames.length ? ` [📎 ${attachNames.join(', ')}]` : '') +
+      (count ? ` (${count} secret redacted)` : '');
+
+    if (editingMessageIndex !== null && editingMessageIndex < proj.messages.length) {
+      // Trim subsequent outdated replies and replace the edited user message
+      proj.messages = proj.messages.slice(0, editingMessageIndex);
+      proj.pendingPlan = null;
+      editingMessageIndex = null;
+      document.getElementById('edit-prompt-banner').classList.add('hidden');
+    }
+
     proj.messages.push({
       role: 'user',
       time: nowTime(),
-      text: clean + (count ? ` (${count} secret redacted)` : '')
+      rawText: cleanDisplay,
+      text: displayText
     });
+
+    attachedFiles = [];
+    renderAttachedFilesBar();
     persist();
     renderChat();
 
@@ -1479,7 +1710,7 @@ render();`
       `<button onclick="selectFile('${escHtml(n)}')" class="shrink-0 px-3 py-1 rounded-lg text-xs font-mono transition ${n === activeFile ? 'bg-blue-600 text-white' : 'bg-[#141C2E] text-slate-300 border border-slate-800 hover:border-slate-600'}">${escHtml(n)}</button>`
     ).join('');
     editor.value = proj.files[activeFile] || '';
-    delBtn.classList.toggle('hidden', names.length <= 1);
+    delBtn.classList.toggle('hidden', names.length === 0);
   }
 
   function selectFile(name) {
@@ -1501,16 +1732,23 @@ render();`
     toast('Added ' + clean);
   }
 
-  function deleteCurrentFile() {
+  function deleteFileByName(fname) {
     const proj = getProject();
-    if (!activeFile || !proj.files[activeFile]) return;
-    if (!confirm(`Delete ${activeFile}?`)) return;
-    delete proj.files[activeFile];
-    activeFile = Object.keys(proj.files)[0] || 'index.html';
+    if (!fname || !proj.files[fname]) return;
+    if (!confirm(`Delete "${fname}" from ${proj.name}?`)) return;
+    delete proj.files[fname];
+    if (activeFile === fname) {
+      activeFile = Object.keys(proj.files)[0] || 'index.html';
+    }
     persist();
     renderAll();
-    renderCodeTab();
-    toast('File deleted');
+    if (currentTab === 'code') renderCodeTab();
+    if (currentTab === 'preview') refreshPreview();
+    toast(`Deleted ${fname}`);
+  }
+
+  function deleteCurrentFile() {
+    deleteFileByName(activeFile);
   }
 
   function saveManualCodeEdit() {
@@ -1716,13 +1954,19 @@ render();`
           ${isAct && fNames.length ? `
             <div class="pl-5 pr-1 py-1 space-y-0.5">
               ${fNames.map(fn => `
-                <button onclick="openFileFromSidebar('${escHtml(fn)}')"
-                  class="w-full px-2 py-1.5 rounded-md text-left text-xs flex items-center gap-2 transition ${
-                    currentTab === 'code' && activeFile === fn ? 'bg-blue-600/20 text-blue-300' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                  }">
-                  <i data-lucide="${fileIconName(fn)}" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
-                  <span class="font-mono text-[11px] truncate">${escHtml(fn)}</span>
-                </button>
+                <div class="group flex items-center gap-1">
+                  <button onclick="openFileFromSidebar('${escHtml(fn)}')"
+                    class="flex-1 min-w-0 px-2 py-1.5 rounded-md text-left text-xs flex items-center gap-2 transition ${
+                      currentTab === 'code' && activeFile === fn ? 'bg-blue-600/20 text-blue-300' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                    }">
+                    <i data-lucide="${fileIconName(fn)}" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                    <span class="font-mono text-[11px] truncate">${escHtml(fn)}</span>
+                  </button>
+                  <button onclick="deleteFileByName('${escHtml(fn)}')" title="Delete ${escHtml(fn)}"
+                    class="p-1.5 rounded-md text-slate-500 hover:text-red-400 hover:bg-red-500/10 opacity-70 group-hover:opacity-100 transition shrink-0">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  </button>
+                </div>
               `).join('')}
             </div>
           ` : ''}
@@ -1872,16 +2116,22 @@ render();`
     const feed = document.getElementById('chat-feed');
     let html = '<div class="max-w-4xl mx-auto space-y-4">';
 
-    html += proj.messages.map(m => {
+    html += proj.messages.map((m, idx) => {
       if (m.type === 'build_card') return renderBuildSuccessCard(m);
       if (m.role === 'user') {
         return `
-          <div class="flex justify-end items-start gap-2.5">
+          <div class="flex justify-end items-start gap-2.5 group">
             <div class="flex flex-col items-end max-w-[82%]">
               <div class="px-4 py-2.5 rounded-2xl rounded-tr-sm bg-[#1E293B] border border-slate-700/80 text-xs sm:text-sm text-slate-100 leading-relaxed shadow">
                 ${escHtml(m.text)}
               </div>
-              ${m.time ? `<span class="text-[10px] text-slate-500 mt-1 pr-1">${escHtml(m.time)}</span>` : ''}
+              <div class="flex items-center gap-2 mt-1 pr-1">
+                <button onclick="startEditPrompt(${idx})" title="Edit &amp; re-run this prompt"
+                  class="text-[10px] text-slate-400 hover:text-amber-300 flex items-center gap-1 transition">
+                  <i data-lucide="pencil" class="w-2.5 h-2.5"></i> Edit
+                </button>
+                ${m.time ? `<span class="text-[10px] text-slate-500">${escHtml(m.time)}</span>` : ''}
+              </div>
             </div>
             <div class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0 mt-0.5">
               <i data-lucide="user" class="w-3.5 h-3.5"></i>
