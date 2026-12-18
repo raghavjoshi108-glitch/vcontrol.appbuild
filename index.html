@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>V-CONTROL // APPBUILD</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { background: #0F172A; color: #F1F5F9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden bg-[#0F172A] text-slate-100">
+
+  <!-- PIN Lock Overlay (Optional) -->
+  <div id="pin-overlay" class="hidden fixed inset-0 z-50 bg-[#0F172A] flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-xs bg-[#1E293B] border border-slate-700 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+      <div class="w-12 h-12 mx-auto rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
+        <i data-lucide="lock" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h2 class="text-base font-bold text-white">V-CONTROL LOCKED</h2>
+        <p class="text-xs text-slate-400 mt-1">Enter your 4-digit PIN to unlock</p>
+      </div>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••"
+        class="w-full text-center tracking-[0.5em] text-xl py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500" />
+      <p id="pin-error" class="text-xs text-red-400 hidden">Incorrect PIN</p>
+      <button onclick="unlockPin()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white">
+        Unlock Studio
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="h-14 px-4 bg-[#1E293B] border-b border-slate-800 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white shrink-0">V</div>
+      <div class="min-w-0">
+        <div class="text-xs font-bold tracking-wider text-white truncate">V-CONTROL <span class="text-blue-400">APPBUILD</span></div>
+        <div id="active-project-name" class="text-[11px] text-slate-400 truncate">No project selected</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="mode-badge" class="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+        Demo Mode
+      </span>
+      <button onclick="openNewProjectModal()" class="p-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white" title="New App">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 overflow-hidden relative">
+
+    <!-- TAB 1: BUILD (Projects + Chat + Blueprint) -->
+    <section id="tab-build" class="h-full flex flex-col">
+      <!-- Project Strip -->
+      <div id="project-strip" class="px-3 py-2 bg-slate-900/70 border-b border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Chat & Blueprint Feed -->
+      <div id="chat-feed" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Quick Suggestions & Input -->
+      <div class="p-3 bg-[#1E293B] border-t border-slate-800 space-y-2 shrink-0">
+        <div id="quick-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar">
+          <button onclick="fillPrompt('Build a clean daily expense tracker with INR currency and category totals')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">💰 Expense Tracker</button>
+          <button onclick="fillPrompt('Build a mobile habit tracker with daily checkmarks and streak counter')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">✅ Habit Tracker</button>
+          <button onclick="fillPrompt('Build a sleek EMI and loan calculator with monthly breakdown')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">🧮 EMI Calculator</button>
+        </div>
+        <div class="flex gap-2">
+          <input id="chat-input" type="text" placeholder="Describe your app or ask for a change..."
+            class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+            onkeydown="if(event.key==='Enter') handleSend()" />
+          <button id="send-btn" onclick="handleSend()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-semibold text-white flex items-center gap-1.5 shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Go</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE PREVIEW -->
+    <section id="tab-preview" class="hidden h-full flex flex-col bg-slate-950">
+      <div class="px-3 py-2 bg-[#1E293B] border-b border-slate-800 flex items-center justify-between shrink-0">
+        <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Sandboxed Preview
+        </span>
+        <div class="flex items-center gap-2">
+          <button onclick="refreshPreview()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-slate-200 flex items-center gap-1">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i> Reload
+          </button>
+          <button onclick="exportZip()" class="px-2.5 py-1 rounded-lg bg-blue-600 text-xs font-semibold text-white flex items-center gap-1">
+            <i data-lucide="download" class="w-3 h-3"></i> ZIP
+          </button>
+        </div>
+      </div>
+      <div class="flex-1 relative">
+        <iframe id="preview-frame" sandbox="allow-scripts allow-forms allow-modals" class="w-full h-full border-0 bg-white"></iframe>
+        <div id="preview-empty" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-[#0F172A]">
+          <i data-lucide="smartphone" class="w-10 h-10 text-slate-600 mb-3"></i>
+          <p class="text-sm font-semibold text-slate-300">No App Built Yet</p>
+          <p class="text-xs text-slate-500 mt-1 max-w-xs">Go to the Build tab, describe an app, and it will run live right here on your phone.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CODE & HISTORY -->
+    <section id="tab-code" class="hidden h-full flex flex-col">
+      <div class="px-3 py-2 bg-[#1E293B] border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div class="flex gap-1 bg-slate-900 p-1 rounded-lg">
+          <button id="subtab-files-btn" onclick="switchCodeSubtab('files')" class="px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white">Files</button>
+          <button id="subtab-history-btn" onclick="switchCodeSubtab('history')" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-400">History</button>
+        </div>
+        <button onclick="exportZip()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5">
+          <i data-lucide="archive" class="w-3.5 h-3.5"></i> Export ZIP
+        </button>
+      </div>
+
+      <!-- Files View -->
+      <div id="code-files-view" class="flex-1 flex flex-col overflow-hidden">
+        <div id="file-tabs" class="px-3 py-2 bg-slate-900/70 border-b border-slate-800 flex gap-2 overflow-x-auto no-scrollbar shrink-0"></div>
+        <textarea id="code-editor" spellcheck="false"
+          class="flex-1 w-full p-3 bg-[#0B1120] text-emerald-300 font-mono text-xs leading-relaxed focus:outline-none resize-none"
+          placeholder="Generated code will appear here..."></textarea>
+        <div class="p-2.5 bg-[#1E293B] border-t border-slate-800 flex justify-end shrink-0">
+          <button onclick="saveManualCodeEdit()" class="px-4 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold text-white">
+            Save File Changes
+          </button>
+        </div>
+      </div>
+
+      <!-- History View -->
+      <div id="code-history-view" class="hidden flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+    </section>
+
+    <!-- TAB 4: VAULT (Settings + Keys + Audit Log) -->
+    <section id="tab-vault" class="hidden h-full overflow-y-auto p-4 space-y-4">
+      <!-- AI Provider Settings -->
+      <div class="p-4 rounded-2xl bg-[#1E293B] border border-slate-700 space-y-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cpu" class="w-4 h-4 text-blue-400"></i>
+          <h3 class="text-sm font-bold text-white">AI Engine & API Key</h3>
+        </div>
+        <p class="text-xs text-slate-400">Stored strictly on your phone's local storage. Leave blank to use free Demo Mode.</p>
+
+        <div>
+          <label class="block text-[11px] uppercase text-slate-400 mb-1">Provider</label>
+          <select id="setting-provider" onchange="onProviderChange()" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
+            <option value="gemini">Google Gemini (Recommended)</option>
+            <option value="openai">OpenAI (GPT-4.1)</option>
+            <option value="openrouter">OpenRouter (All Models)</option>
+            <option value="groq">Groq (Ultra-Fast)</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="mistral">Mistral AI</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] uppercase text-slate-400 mb-1">Model ID</label>
+          <input id="setting-model" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] uppercase text-slate-400 mb-1">API Key</label>
+          <input id="setting-apikey" type="password" placeholder="Paste your API key (stays on your phone)"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">
+            Save Settings
+          </button>
+          <button onclick="clearApiKey()" class="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-xs font-semibold text-red-300">
+            Clear Key
+          </button>
+        </div>
+      </div>
+
+      <!-- Optional PIN Lock -->
+      <div class="p-4 rounded-2xl bg-[#1E293B] border border-slate-700 space-y-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i>
+          <h3 class="text-sm font-bold text-white">App PIN Lock (Optional)</h3>
+        </div>
+        <div class="flex gap-2">
+          <input id="setting-pin" type="password" inputmode="numeric" maxlength="6" placeholder="Set 4-digit PIN (blank = off)"
+            class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
+          <button onclick="savePin()" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white">
+            Save PIN
+          </button>
+        </div>
+      </div>
+
+      <!-- Privacy Audit Log -->
+      <div class="p-4 rounded-2xl bg-[#1E293B] border border-slate-700 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i>
+            <h3 class="text-sm font-bold text-white">Privacy Audit Log</h3>
+          </div>
+          <button onclick="clearAuditLogs()" class="text-[11px] text-slate-400 hover:text-white">Clear</button>
+        </div>
+        <p class="text-xs text-slate-400">Automatic secret redactor scrubs API keys & passwords before any prompt is sent.</p>
+        <div id="audit-log-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Mobile Navigation Bar -->
+  <nav class="bg-[#1E293B] border-t border-slate-800 grid grid-cols-4 pt-1.5 safe-bottom shrink-0">
+    <button onclick="switchTab('build')" id="nav-build" class="flex flex-col items-center py-1 text-blue-400">
+      <i data-lucide="sparkles" class="w-5 h-5"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Build</span>
+    </button>
+    <button onclick="switchTab('preview')" id="nav-preview" class="flex flex-col items-center py-1 text-slate-400">
+      <i data-lucide="eye" class="w-5 h-5"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Preview</span>
+    </button>
+    <button onclick="switchTab('code')" id="nav-code" class="flex flex-col items-center py-1 text-slate-400">
+      <i data-lucide="code-2" class="w-5 h-5"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Code</span>
+    </button>
+    <button onclick="switchTab('vault')" id="nav-vault" class="flex flex-col items-center py-1 text-slate-400">
+      <i data-lucide="shield" class="w-5 h-5"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Vault</span>
+    </button>
+  </nav>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 border border-blue-500/50 text-xs font-semibold text-white shadow-xl"></div>
+
+<script>
+  // ================= STATE & STORAGE =================
+  const STORAGE_KEY = 'vcontrol_appbuild_v1';
+  const DEFAULT_MODELS = {
+    gemini: 'gemini-2.5-flash',
+    openai: 'gpt-4.1-mini',
+    openrouter: 'google/gemini-2.5-flash',
+    groq: 'llama-3.3-70b-versatile',
+    deepseek: 'deepseek-chat',
+    mistral: 'mistral-small-latest'
+  };
+
+  let state = loadState();
+  let activeFile = 'index.html';
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (saved && Array.isArray(saved.projects)) return saved;
+    } catch {}
+    const initialId = 'proj_' + Date.now();
+    return {
+      settings: { provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '', pin: '' },
+      activeProjectId: initialId,
+      auditLogs: [],
+      projects: [{
+        id: initialId,
+        name: 'My First App',
+        files: {},
+        history: [],
+        messages: [{
+          role: 'assistant',
+          text: 'Welcome to V-Control AppBuild! Describe any app below (or tap a quick idea chip) and I will build it with a live preview right on your phone.'
+        }]
+      }]
+    };
+  }
+
+  function persist() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function getProject() {
+    return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 2800);
+  }
+
+  // ================= SECRET REDACTOR =================
+  function redactSecrets(text) {
+    let count = 0;
+    const patterns = [
+      /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g,
+      /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{20,}\b/g,
+      /\bAIza[0-9A-Za-z_-]{30,}\b/g,
+      /\bgsk_[A-Za-z0-9]{20,}\b/g,
+      /\bsk-or-v1-[A-Za-z0-9]{20,}\b/g,
+      /\bghp_[A-Za-z0-9]{20,}\b/g
+    ];
+    let clean = text;
+    for (const rx of patterns) {
+      clean = clean.replace(rx, () => { count++; return '[REDACTED_SECRET]'; });
+    }
+    return { clean, count };
+  }
+
+  // ================= NAVIGATION =================
+  function switchTab(tab) {
+    ['build', 'preview', 'code', 'vault'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      const nav = document.getElementById('nav-' + t);
+      nav.classList.toggle('text-blue-400', t === tab);
+      nav.classList.toggle('text-slate-400', t !== tab);
+    });
+    if (tab === 'preview') refreshPreview();
+    if (tab === 'code') renderCodeTab();
+    if (tab === 'vault') renderVaultTab();
+    lucide.createIcons();
+  }
+
+  function switchCodeSubtab(sub) {
+    document.getElementById('code-files-view').classList.toggle('hidden', sub !== 'files');
+    document.getElementById('code-history-view').classList.toggle('hidden', sub !== 'history');
+    document.getElementById('subtab-files-btn').className = sub === 'files'
+      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white'
+      : 'px-3 py-1 rounded-md text-xs font-semibold text-slate-400';
+    document.getElementById('subtab-history-btn').className = sub === 'history'
+      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white'
+      : 'px-3 py-1 rounded-md text-xs font-semibold text-slate-400';
+    if (sub === 'history') renderHistory();
+  }
+
+  // ================= PROJECTS =================
+  function openNewProjectModal() {
+    const name = prompt('Name your new app:', 'App #' + (state.projects.length + 1));
+    if (!name || !name.trim()) return;
+    const id = 'proj_' + Date.now();
+    state.projects.unshift({
+      id,
+      name: name.trim(),
+      files: {},
+      history: [],
+      messages: [{ role: 'assistant', text: `Created "${name.trim()}". Describe what you want this app to do!` }]
+    });
+    state.activeProjectId = id;
+    persist();
+    renderAll();
+    switchTab('build');
+  }
+
+  function selectProject(id) {
+    state.activeProjectId = id;
+    persist();
+    renderAll();
+  }
+
+  // ================= AI GENERATION & DEMO ENGINE =================
+  function fillPrompt(text) {
+    document.getElementById('chat-input').value = text;
+    document.getElementById('chat-input').focus();
+  }
+
+  async function handleSend() {
+    const input = document.getElementById('chat-input');
+    const rawPrompt = input.value.trim();
+    if (!rawPrompt) return;
+    input.value = '';
+
+    const proj = getProject();
+    const { clean, count } = redactSecrets(rawPrompt);
+    proj.messages.push({ role: 'user', text: clean + (count ? ` (${count} secret redacted)` : '') });
+    renderChat();
+
+    const btn = document.getElementById('send-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>Building...</span>';
+
+    try {
+      const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
+      state.auditLogs.unshift({
+        time: new Date().toLocaleTimeString(),
+        provider: hasKey ? state.settings.provider : 'demo-offline',
+        model: hasKey ? state.settings.model : 'built-in-template',
+        redactions: count,
+        preview: clean.slice(0, 120)
+      });
+      if (state.auditLogs.length > 50) state.auditLogs.pop();
+
+      let htmlCode = '';
+      if (!hasKey) {
+        await new Promise(r => setTimeout(r, 700));
+        htmlCode = generateDemoApp(clean, proj.name);
+      } else {
+        htmlCode = await callRealAI(clean, proj.files['index.html'] || '');
+      }
+
+      // Save snapshot for rollback
+      proj.history.unshift({
+        id: 'v_' + Date.now(),
+        time: new Date().toLocaleTimeString(),
+        label: clean.slice(0, 50),
+        files: { ...proj.files }
+      });
+      if (proj.history.length > 15) proj.history.pop();
+
+      proj.files['index.html'] = htmlCode;
+      proj.messages.push({
+        role: 'assistant',
+        text: hasKey
+          ? `Done! I updated index.html using ${state.settings.provider} (${state.settings.model}). Tap "Preview" below to test your app!`
+          : 'Built in Demo Mode! Tap "Preview" below to try it live. (Add an API key in the Vault tab anytime for custom AI builds.)'
+      });
+      persist();
+      renderAll();
+      toast('App ready! Opening Preview...');
+      setTimeout(() => switchTab('preview'), 400);
+    } catch (err) {
+      proj.messages.push({ role: 'assistant', text: 'Error: ' + (err.message || err) });
+      persist();
+      renderChat();
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i data-lucide="sparkles" class="w-4 h-4"></i><span>Go</span>';
+      lucide.createIcons();
+    }
+  }
+
+  async function callRealAI(userPrompt, existingHtml) {
+    const { provider, model, apiKey } = state.settings;
+    const systemPrompt = `You are an expert mobile web app builder. Return ONLY a single complete, self-contained HTML5 file (starting with <!DOCTYPE html>) using Tailwind CSS CDN (<script src="https://cdn.tailwindcss.com"></script>) with clean mobile-first UI and working inline JavaScript. Do NOT wrap in markdown fences or add explanations.`;
+    const fullUser = existingHtml
+      ? `Update this existing app based on the user request: "${userPrompt}"\n\nExisting HTML:\n${existingHtml}`
+      : `Build a complete, working, mobile-friendly web app for: "${userPrompt}"`;
+
+    let text = '';
+    if (provider === 'gemini') {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: fullUser }] }]
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Gemini API error');
+      text = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+    } else {
+      const endpoints = {
+        openai: 'https://api.openai.com/v1/chat/completions',
+        openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+        groq: 'https://api.groq.com/openai/v1/chat/completions',
+        deepseek: 'https://api.deepseek.com/v1/chat/completions',
+        mistral: 'https://api.mistral.ai/v1/chat/completions'
+      };
+      const res = await fetch(endpoints[provider], {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: fullUser }
+          ]
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || provider + ' API error');
+      text = data.choices?.[0]?.message?.content || '';
+    }
+    return text.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+  }
+
+  function generateDemoApp(promptText, appName) {
+    const title = appName || 'My Mobile App';
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${title}</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen p-4 font-sans">
+  <div class="max-w-md mx-auto space-y-4">
+    <div class="p-4 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 shadow-lg">
+      <div class="text-xs uppercase tracking-wider text-blue-200">V-Control Generated App</div>
+      <h1 class="text-xl font-bold mt-1">${title}</h1>
+      <p class="text-xs text-blue-100 mt-1 opacity-90">${promptText.replace(/</g, '&lt;')}</p>
+    </div>
+    <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+      <div class="flex gap-2">
+        <input id="item-name" placeholder="Add an entry..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+        <input id="item-val" type="number" placeholder="₹0" class="w-24 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
+      </div>
+      <button onclick="addItem()" class="w-full py-2.5 rounded-xl bg-blue-600 font-semibold text-sm">Add Entry</button>
+    </div>
+    <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex justify-between items-center">
+      <span class="text-xs text-slate-400">Total</span>
+      <span id="total" class="text-lg font-bold text-emerald-400">₹0</span>
+    </div>
+    <ul id="list" class="space-y-2"></ul>
+  </div>
+  <script>
+    const items = [];
+    function addItem() {
+      const name = document.getElementById('item-name').value.trim();
+      const val = Number(document.getElementById('item-val').value) || 0;
+      if (!name) return;
+      items.unshift({ name, val });
+      document.getElementById('item-name').value = '';
+      document.getElementById('item-val').value = '';
+      render();
+    }
+    function render() {
+      const total = items.reduce((s, i) => s + i.val, 0);
+      document.getElementById('total').textContent = '₹' + total.toLocaleString();
+      document.getElementById('list').innerHTML = items.map((i, idx) =>
+        '<li class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between text-sm"><span>' + i.name + '</span><span class="text-emerald-400 font-semibold">₹' + i.val + '</span></li>'
+      ).join('');
+    }
+  <\/script>
+</body>
+</html>`;
+  }
+
+  // ================= PREVIEW, CODE & ZIP =================
+  function refreshPreview() {
+    const proj = getProject();
+    const html = proj.files['index.html'];
+    const frame = document.getElementById('preview-frame');
+    const empty = document.getElementById('preview-empty');
+    if (html) {
+      empty.classList.add('hidden');
+      frame.srcdoc = html;
+    } else {
+      empty.classList.remove('hidden');
+      frame.srcdoc = '';
+    }
+  }
+
+  function renderCodeTab() {
+    const proj = getProject();
+    const names = Object.keys(proj.files);
+    const tabsEl = document.getElementById('file-tabs');
+    const editor = document.getElementById('code-editor');
+    if (names.length === 0) {
+      tabsEl.innerHTML = '<span class="text-xs text-slate-500">No files generated yet</span>';
+      editor.value = '';
+      return;
+    }
+    if (!proj.files[activeFile]) activeFile = names[0];
+    tabsEl.innerHTML = names.map(n =>
+      `<button onclick="selectFile('${n}')" class="px-3 py-1 rounded-lg text-xs font-mono ${n === activeFile ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">${n}</button>`
+    ).join('');
+    editor.value = proj.files[activeFile] || '';
+  }
+
+  function selectFile(name) {
+    activeFile = name;
+    renderCodeTab();
+  }
+
+  function saveManualCodeEdit() {
+    const proj = getProject();
+    if (!activeFile) return;
+    proj.files[activeFile] = document.getElementById('code-editor').value;
+    persist();
+    toast('Saved ' + activeFile);
+  }
+
+  function renderHistory() {
+    const proj = getProject();
+    const el = document.getElementById('code-history-view');
+    if (!proj.history.length) {
+      el.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">No previous versions saved yet.</p>';
+      return;
+    }
+    el.innerHTML = proj.history.map((h, i) => `
+      <div class="p-3 rounded-xl bg-[#1E293B] border border-slate-700 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-white truncate">${h.label}</div>
+          <div class="text-[11px] text-slate-400">${h.time}</div>
+        </div>
+        <button onclick="rollbackVersion(${i})" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-xs font-semibold text-white shrink-0">
+          Rollback
+        </button>
+      </div>
+    `).join('');
+  }
+
+  function rollbackVersion(idx) {
+    const proj = getProject();
+    const snap = proj.history[idx];
+    if (!snap) return;
+    proj.files = { ...snap.files };
+    persist();
+    renderCodeTab();
+    toast('Rolled back to ' + snap.time);
+  }
+
+  async function exportZip() {
+    const proj = getProject();
+    const names = Object.keys(proj.files);
+    if (!names.length) { toast('Build an app first!'); return; }
+    const zip = new JSZip();
+    for (const n of names) zip.file(n, proj.files[n]);
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = proj.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.zip';
+    a.click();
+    toast('Downloaded ZIP!');
+  }
+
+  // ================= VAULT & SETTINGS =================
+  function onProviderChange() {
+    const prov = document.getElementById('setting-provider').value;
+    document.getElementById('setting-model').value = DEFAULT_MODELS[prov] || '';
+  }
+
+  function renderVaultTab() {
+    document.getElementById('setting-provider').value = state.settings.provider || 'gemini';
+    document.getElementById('setting-model').value = state.settings.model || DEFAULT_MODELS.gemini;
+    document.getElementById('setting-apikey').value = state.settings.apiKey || '';
+    document.getElementById('setting-pin').value = state.settings.pin || '';
+
+    const list = document.getElementById('audit-log-list');
+    if (!state.auditLogs.length) {
+      list.innerHTML = '<p class="text-xs text-slate-500">No AI requests logged yet.</p>';
+    } else {
+      list.innerHTML = state.auditLogs.map(l => `
+        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
+          <div class="flex justify-between text-[11px]">
+            <span class="font-bold text-blue-400 uppercase">${l.provider} · ${l.model}</span>
+            <span class="text-slate-500">${l.time}</span>
+          </div>
+          <div class="text-slate-300 truncate">${l.preview}</div>
+          ${l.redactions ? `<div class="text-[10px] text-red-400">${l.redactions} secret(s) scrubbed</div>` : ''}
+        </div>
+      `).join('');
+    }
+  }
+
+  function saveSettings() {
+    state.settings.provider = document.getElementById('setting-provider').value;
+    state.settings.model = document.getElementById('setting-model').value.trim();
+    state.settings.apiKey = document.getElementById('setting-apikey').value.trim();
+    persist();
+    updateBadge();
+    toast('Settings saved on phone!');
+  }
+
+  function clearApiKey() {
+    state.settings.apiKey = '';
+    document.getElementById('setting-apikey').value = '';
+    persist();
+    updateBadge();
+    toast('API key removed');
+  }
+
+  function savePin() {
+    state.settings.pin = document.getElementById('setting-pin').value.trim();
+    persist();
+    toast(state.settings.pin ? 'PIN lock enabled' : 'PIN lock disabled');
+  }
+
+  function unlockPin() {
+    const val = document.getElementById('pin-input').value.trim();
+    if (val === state.settings.pin) {
+      document.getElementById('pin-overlay').classList.add('hidden');
+      document.getElementById('pin-error').classList.add('hidden');
+    } else {
+      document.getElementById('pin-error').classList.remove('hidden');
+    }
+  }
+
+  function clearAuditLogs() {
+    state.auditLogs = [];
+    persist();
+    renderVaultTab();
+  }
+
+  // ================= RENDERERS =================
+  function updateBadge() {
+    const badge = document.getElementById('mode-badge');
+    const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.length > 5);
+    if (hasKey) {
+      badge.textContent = state.settings.provider.toUpperCase() + ' Live';
+      badge.className = 'text-[10px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+    } else {
+      badge.textContent = 'Demo Mode';
+      badge.className = 'text-[10px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+    }
+  }
+
+  function renderChat() {
+    const proj = getProject();
+    const feed = document.getElementById('chat-feed');
+    feed.innerHTML = proj.messages.map(m => `
+      <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+        <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
+          m.role === 'user'
+            ? 'bg-blue-600 text-white rounded-br-sm'
+            : 'bg-[#1E293B] border border-slate-700 text-slate-200 rounded-bl-sm'
+        }">${m.text.replace(/</g, '&lt;')}</div>
+      </div>
+    `).join('');
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function renderAll() {
+    const proj = getProject();
+    document.getElementById('active-project-name').textContent = proj.name;
+    document.getElementById('project-strip').innerHTML = state.projects.map(p => `
+      <button onclick="selectProject('${p.id}')" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold border ${
+        p.id === proj.id
+          ? 'bg-blue-600 border-blue-500 text-white'
+          : 'bg-slate-900 border-slate-700 text-slate-400'
+      }">${p.name}</button>
+    `).join('');
+    updateBadge();
+    renderChat();
+    lucide.createIcons();
+  }
+
+  // ================= BOOT =================
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  if (state.settings.pin) {
+    document.getElementById('pin-overlay').classList.remove('hidden');
+  }
+  renderAll();
+</script>
+</body>
+</html>

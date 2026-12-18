@@ -1,0 +1,18 @@
+{
+  "name": "V-Control AppBuild",
+  "short_name": "AppBuild",
+  "description": "Private Mobile AI App Builder — describe an app, preview it live, and export as ZIP.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
