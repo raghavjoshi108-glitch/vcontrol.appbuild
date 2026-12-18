@@ -439,7 +439,7 @@
 
   async function callRealAI(userPrompt, existingHtml) {
     const { provider, model, apiKey } = state.settings;
-    const systemPrompt = `You are an expert mobile web app builder. Return ONLY a single complete, self-contained HTML5 file (starting with <!DOCTYPE html>) using Tailwind CSS CDN (<script src="https://cdn.tailwindcss.com"></script>) with clean mobile-first UI and working inline JavaScript. Do NOT wrap in markdown fences or add explanations.`;
+    const systemPrompt = `You are an expert mobile web app builder. Return ONLY a single complete, self-contained HTML5 file (starting with <!DOCTYPE html>) using Tailwind CSS CDN (<script src="https://cdn.tailwindcss.com"><\/script>) with clean mobile-first UI and working inline JavaScript. Do NOT wrap in markdown fences or add explanations.`;
     const fullUser = existingHtml
       ? `Update this existing app based on the user request: "${userPrompt}"\n\nExisting HTML:\n${existingHtml}`
       : `Build a complete, working, mobile-friendly web app for: "${userPrompt}"`;
