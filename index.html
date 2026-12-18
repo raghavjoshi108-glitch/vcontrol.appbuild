@@ -3,227 +3,428 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0F172A" />
+  <meta name="theme-color" content="#0B0F19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>V-CONTROL // APPBUILD</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
-    body { background: #0F172A; color: #F1F5F9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: #0B0F19;
+      color: #E2E8F0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .font-brand { font-family: 'Orbitron', sans-serif; }
     .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(23, 31, 48, 0.92) 0%, rgba(15, 21, 35, 0.96) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.65);
+    }
+    .vcontrol-glow {
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.08);
+    }
   </style>
 </head>
-<body class="h-[100dvh] flex flex-col overflow-hidden bg-[#0F172A] text-slate-100">
+<body class="h-[100dvh] flex flex-col overflow-hidden bg-[#0B0F19] text-slate-100">
 
   <!-- PIN Lock Overlay (Optional) -->
-  <div id="pin-overlay" class="hidden fixed inset-0 z-50 bg-[#0F172A] flex flex-col items-center justify-center p-6">
-    <div class="w-full max-w-xs bg-[#1E293B] border border-slate-700 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-      <div class="w-12 h-12 mx-auto rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
-        <i data-lucide="lock" class="w-6 h-6"></i>
+  <div id="pin-overlay" class="hidden fixed inset-0 z-50 bg-[#0B0F19]/95 backdrop-blur-md flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-xs glass-card rounded-2xl p-6 text-center space-y-4 shadow-2xl vcontrol-glow">
+      <div class="flex flex-col items-center">
+        <!-- Official V-CONTROL Lock Logo -->
+        <svg viewBox="0 0 260 44" class="h-8 w-auto" aria-label="V-CONTROL">
+          <polygon points="4,10 14,10 26,33 21,40" fill="#FFFFFF"/>
+          <polygon points="21,40 28,40 44,4 35,4" fill="#F59E0B"/>
+          <rect x="44" y="21" width="13" height="4.5" rx="1.5" fill="#10B981"/>
+          <text x="64" y="32" fill="#FFFFFF" font-family="Orbitron, sans-serif" font-weight="700" font-size="22" letter-spacing="3.5">CONTROL</text>
+        </svg>
+        <p class="text-[9px] tracking-[0.38em] text-slate-400 uppercase mt-1">Connect To Control</p>
       </div>
-      <div>
-        <h2 class="text-base font-bold text-white">V-CONTROL LOCKED</h2>
-        <p class="text-xs text-slate-400 mt-1">Enter your 4-digit PIN to unlock</p>
+      <div class="pt-1">
+        <h2 class="text-sm font-bold text-white">Studio Vault Locked</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Enter your PIN to continue</p>
       </div>
       <input id="pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••"
-        class="w-full text-center tracking-[0.5em] text-xl py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-blue-500" />
+        class="w-full text-center tracking-[0.5em] text-xl py-2.5 rounded-xl bg-[#0B0F19] border border-slate-700 text-white focus:outline-none focus:border-amber-400"
+        onkeydown="if(event.key==='Enter') unlockPin()" />
       <p id="pin-error" class="text-xs text-red-400 hidden">Incorrect PIN</p>
-      <button onclick="unlockPin()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white">
+      <button onclick="unlockPin()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors">
         Unlock Studio
       </button>
     </div>
   </div>
 
-  <!-- Top Header -->
-  <header class="h-14 px-4 bg-[#1E293B] border-b border-slate-800 flex items-center justify-between shrink-0">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white shrink-0">V</div>
-      <div class="min-w-0">
-        <div class="text-xs font-bold tracking-wider text-white truncate">V-CONTROL <span class="text-blue-400">APPBUILD</span></div>
-        <div id="active-project-name" class="text-[11px] text-slate-400 truncate">No project selected</div>
+  <!-- TOP HEADER BAR -->
+  <header class="h-14 px-3 sm:px-4 bg-[#111726] border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
+    <!-- Left: Official V-CONTROL Logo + AppBuild Pill + Active Project Selector -->
+    <div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Official V-CONTROL Wordmark SVG (White-and-Yellow V, Emerald Dash, White CONTROL, Subtitle) -->
+        <div class="flex flex-col leading-none select-none">
+          <svg viewBox="0 0 232 34" class="h-5 sm:h-6 w-auto" aria-label="V-CONTROL">
+            <polygon points="2,7 10,7 20,26 16,32" fill="#FFFFFF"/>
+            <polygon points="16,32 22,32 36,2 28,2" fill="#F59E0B"/>
+            <rect x="37" y="16" width="11" height="3.8" rx="1.2" fill="#10B981"/>
+            <text x="54" y="25" fill="#FFFFFF" font-family="Orbitron, sans-serif" font-weight="700" font-size="18.5" letter-spacing="3.2">CONTROL</text>
+          </svg>
+          <span class="text-[7px] tracking-[0.36em] text-slate-400 uppercase pl-1 mt-0.5 hidden sm:block">CONNECT TO CONTROL</span>
+        </div>
+        <span class="px-2 py-0.5 rounded-md bg-blue-600 text-[10px] font-bold tracking-wider text-white uppercase shadow-sm">APPBUILD</span>
+        <span class="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-medium text-slate-400">v4.0</span>
+      </div>
+
+      <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
+
+      <!-- Active Project Switcher & Meta -->
+      <div class="hidden sm:flex flex-col min-w-0">
+        <div class="flex items-center gap-2">
+          <select id="header-project-select" onchange="selectProject(this.value)"
+            class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer truncate max-w-[160px] lg:max-w-[220px]">
+          </select>
+          <span id="header-live-pill" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Live
+          </span>
+        </div>
+        <div id="header-model-meta" class="text-[10px] text-slate-400 truncate">local workspace · gemini-4-hydrogen</div>
       </div>
     </div>
-    <div class="flex items-center gap-2">
-      <span id="mode-badge" class="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-        Demo Mode
-      </span>
-      <button onclick="openNewProjectModal()" class="p-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white" title="New App">
-        <i data-lucide="plus" class="w-4 h-4"></i>
+
+    <!-- Right: Mode Badge + Action Buttons -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button onclick="switchTab('vault')" id="mode-badge"
+        class="text-[10px] sm:text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5 hover:brightness-110 transition">
+        <i data-lucide="sparkles" class="w-3 h-3"></i>
+        <span id="mode-badge-text">Demo Mode</span>
+      </button>
+
+      <button onclick="openNewProjectModal()"
+        class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+        <i data-lucide="plus" class="w-3.5 h-3.5 text-blue-400"></i>
+        <span class="hidden md:inline">New App</span>
+      </button>
+
+      <button onclick="exportZip()"
+        class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 items-center gap-1.5 transition">
+        <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span class="hidden md:inline">Export ZIP</span>
+      </button>
+
+      <button onclick="switchTab('vault')" title="Settings & Vault"
+        class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 flex items-center gap-1.5 transition">
+        <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+        <span class="hidden lg:inline">Settings</span>
       </button>
     </div>
   </header>
 
-  <!-- Main Content Area -->
-  <main class="flex-1 overflow-hidden relative">
+  <!-- SECONDARY TOP NAV BAR (Tablet & Desktop) -->
+  <div class="hidden md:flex h-11 px-4 bg-[#0E1422] border-b border-slate-800/80 items-center gap-1.5 shrink-0">
+    <button onclick="switchTab('build')" id="top-nav-build"
+      class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+      <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Build
+    </button>
+    <button onclick="switchTab('preview')" id="top-nav-preview"
+      class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+      <i data-lucide="eye" class="w-3.5 h-3.5"></i> Live Preview
+      <span id="preview-ready-pill" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-semibold">● Ready</span>
+    </button>
+    <button onclick="switchTab('code')" id="top-nav-code"
+      class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+      <i data-lucide="code-2" class="w-3.5 h-3.5"></i> Code Editor
+      <span id="code-count-pill" class="ml-1 px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-slate-300 text-[10px]">0 files</span>
+    </button>
+    <button onclick="switchTab('vault')" id="top-nav-vault"
+      class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+      <i data-lucide="shield" class="w-3.5 h-3.5"></i> Vault &amp; Keys
+    </button>
+    <button onclick="switchTab('audit')" id="top-nav-audit"
+      class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+      <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Audit Log
+      <span id="audit-count-pill" class="hidden ml-1 px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px]">0</span>
+    </button>
+  </div>
 
-    <!-- TAB 1: BUILD (Projects + Chat + Blueprint) -->
-    <section id="tab-build" class="h-full flex flex-col">
-      <!-- Project Strip -->
-      <div id="project-strip" class="px-3 py-2 bg-slate-900/70 border-b border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
-        <!-- Populated by JS -->
-      </div>
+  <!-- MAIN WORKSPACE (Sidebar + Active View) -->
+  <div class="flex-1 flex overflow-hidden min-h-0">
 
-      <!-- Chat & Blueprint Feed -->
-      <div id="chat-feed" class="flex-1 overflow-y-auto p-4 space-y-3">
-        <!-- Populated by JS -->
-      </div>
-
-      <!-- Quick Suggestions & Input -->
-      <div class="p-3 bg-[#1E293B] border-t border-slate-800 space-y-2 shrink-0">
-        <div id="quick-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar">
-          <button onclick="fillPrompt('Build a clean daily expense tracker with INR currency and category totals')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">💰 Expense Tracker</button>
-          <button onclick="fillPrompt('Build a mobile habit tracker with daily checkmarks and streak counter')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">✅ Habit Tracker</button>
-          <button onclick="fillPrompt('Build a sleek EMI and loan calculator with monthly breakdown')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">🧮 EMI Calculator</button>
-        </div>
-        <div class="flex gap-2">
-          <input id="chat-input" type="text" placeholder="Describe your app or ask for a change..."
-            class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
-            onkeydown="if(event.key==='Enter') handleSend()" />
-          <button id="send-btn" onclick="handleSend()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-sm font-semibold text-white flex items-center gap-1.5 shrink-0">
-            <i data-lucide="sparkles" class="w-4 h-4"></i>
-            <span>Go</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: LIVE PREVIEW -->
-    <section id="tab-preview" class="hidden h-full flex flex-col bg-slate-950">
-      <div class="px-3 py-2 bg-[#1E293B] border-b border-slate-800 flex items-center justify-between shrink-0">
-        <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Sandboxed Preview
-        </span>
-        <div class="flex items-center gap-2">
-          <button onclick="refreshPreview()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs text-slate-200 flex items-center gap-1">
-            <i data-lucide="refresh-cw" class="w-3 h-3"></i> Reload
-          </button>
-          <button onclick="exportZip()" class="px-2.5 py-1 rounded-lg bg-blue-600 text-xs font-semibold text-white flex items-center gap-1">
-            <i data-lucide="download" class="w-3 h-3"></i> ZIP
-          </button>
+    <!-- LEFT SIDEBAR (Tablet & Desktop: Projects & Files + History & Rollbacks) -->
+    <aside class="hidden md:flex w-60 lg:w-64 bg-[#0E1422] border-r border-slate-800/80 flex-col shrink-0">
+      <div class="p-3 flex-1 overflow-y-auto space-y-4">
+        <div>
+          <div class="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Projects &amp; Files</div>
+          <div id="sidebar-project-tree" class="space-y-1"></div>
         </div>
       </div>
-      <div class="flex-1 relative">
-        <iframe id="preview-frame" sandbox="allow-scripts allow-forms allow-modals" class="w-full h-full border-0 bg-white"></iframe>
-        <div id="preview-empty" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-[#0F172A]">
-          <i data-lucide="smartphone" class="w-10 h-10 text-slate-600 mb-3"></i>
-          <p class="text-sm font-semibold text-slate-300">No App Built Yet</p>
-          <p class="text-xs text-slate-500 mt-1 max-w-xs">Go to the Build tab, describe an app, and it will run live right here on your phone.</p>
-        </div>
-      </div>
-    </section>
 
-    <!-- TAB 3: CODE & HISTORY -->
-    <section id="tab-code" class="hidden h-full flex flex-col">
-      <div class="px-3 py-2 bg-[#1E293B] border-b border-slate-800 flex items-center justify-between shrink-0">
-        <div class="flex gap-1 bg-slate-900 p-1 rounded-lg">
-          <button id="subtab-files-btn" onclick="switchCodeSubtab('files')" class="px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white">Files</button>
-          <button id="subtab-history-btn" onclick="switchCodeSubtab('history')" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-400">History</button>
-        </div>
-        <button onclick="exportZip()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5">
-          <i data-lucide="archive" class="w-3.5 h-3.5"></i> Export ZIP
+      <!-- History & Rollbacks Drawer Trigger -->
+      <div class="border-t border-slate-800/80 p-2.5 bg-[#0B101C]">
+        <button onclick="toggleSidebarHistory()"
+          class="w-full px-2.5 py-2 rounded-lg hover:bg-slate-800/80 text-xs font-medium text-slate-300 flex items-center justify-between transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="history" class="w-3.5 h-3.5 text-slate-400"></i>
+            History &amp; Rollbacks
+          </span>
+          <i id="sidebar-history-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500 transition-transform"></i>
         </button>
+        <div id="sidebar-history-list" class="hidden mt-2 space-y-1.5 max-h-44 overflow-y-auto px-1"></div>
       </div>
+    </aside>
 
-      <!-- Files View -->
-      <div id="code-files-view" class="flex-1 flex flex-col overflow-hidden">
-        <div id="file-tabs" class="px-3 py-2 bg-slate-900/70 border-b border-slate-800 flex gap-2 overflow-x-auto no-scrollbar shrink-0"></div>
-        <textarea id="code-editor" spellcheck="false"
-          class="flex-1 w-full p-3 bg-[#0B1120] text-emerald-300 font-mono text-xs leading-relaxed focus:outline-none resize-none"
-          placeholder="Generated code will appear here..."></textarea>
-        <div class="p-2.5 bg-[#1E293B] border-t border-slate-800 flex justify-end shrink-0">
-          <button onclick="saveManualCodeEdit()" class="px-4 py-1.5 rounded-lg bg-blue-600 text-xs font-semibold text-white">
-            Save File Changes
-          </button>
-        </div>
-      </div>
+    <!-- RIGHT / MAIN CONTENT PANE -->
+    <main class="flex-1 overflow-hidden relative flex flex-col min-w-0 bg-[#0B0F19]">
 
-      <!-- History View -->
-      <div id="code-history-view" class="hidden flex-1 overflow-y-auto p-4 space-y-2.5"></div>
-    </section>
+      <!-- TAB 1: BUILD -->
+      <section id="tab-build" class="h-full flex flex-col">
+        <!-- Mobile Project Strip -->
+        <div id="project-strip" class="md:hidden px-3 py-2 bg-[#0E1422] border-b border-slate-800 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0"></div>
 
-    <!-- TAB 4: VAULT (Settings + Keys + Audit Log) -->
-    <section id="tab-vault" class="hidden h-full overflow-y-auto p-4 space-y-4">
-      <!-- AI Provider Settings -->
-      <div class="p-4 rounded-2xl bg-[#1E293B] border border-slate-700 space-y-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="cpu" class="w-4 h-4 text-blue-400"></i>
-          <h3 class="text-sm font-bold text-white">AI Engine & API Key</h3>
-        </div>
-        <p class="text-xs text-slate-400">Stored strictly on your phone's local storage. Leave blank to use free Demo Mode.</p>
-
-        <div>
-          <label class="block text-[11px] uppercase text-slate-400 mb-1">Provider</label>
-          <select id="setting-provider" onchange="onProviderChange()" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white">
-            <option value="gemini">Google Gemini (Recommended)</option>
-            <option value="openai">OpenAI (GPT-4.1)</option>
-            <option value="openrouter">OpenRouter (All Models)</option>
-            <option value="groq">Groq (Ultra-Fast)</option>
-            <option value="deepseek">DeepSeek</option>
-            <option value="mistral">Mistral AI</option>
-          </select>
-        </div>
-
-        <div>
-          <label class="block text-[11px] uppercase text-slate-400 mb-1">Model ID</label>
-          <input id="setting-model" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] uppercase text-slate-400 mb-1">API Key</label>
-          <input id="setting-apikey" type="password" placeholder="Paste your API key (stays on your phone)"
-            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
-        </div>
-
-        <div class="flex gap-2 pt-1">
-          <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">
-            Save Settings
-          </button>
-          <button onclick="clearApiKey()" class="px-3.5 py-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-xs font-semibold text-red-300">
-            Clear Key
-          </button>
-        </div>
-      </div>
-
-      <!-- Optional PIN Lock -->
-      <div class="p-4 rounded-2xl bg-[#1E293B] border border-slate-700 space-y-3">
-        <div class="flex items-center gap-2">
-          <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i>
-          <h3 class="text-sm font-bold text-white">App PIN Lock (Optional)</h3>
-        </div>
-        <div class="flex gap-2">
-          <input id="setting-pin" type="password" inputmode="numeric" maxlength="6" placeholder="Set 4-digit PIN (blank = off)"
-            class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white" />
-          <button onclick="savePin()" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white">
-            Save PIN
-          </button>
-        </div>
-      </div>
-
-      <!-- Privacy Audit Log -->
-      <div class="p-4 rounded-2xl bg-[#1E293B] border border-slate-700 space-y-3">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i>
-            <h3 class="text-sm font-bold text-white">Privacy Audit Log</h3>
+        <!-- 4-Step Visual Workflow Stepper -->
+        <div class="px-3 sm:px-5 pt-3 shrink-0">
+          <div id="workflow-stepper" class="max-w-4xl mx-auto px-3 sm:px-4 py-2.5 rounded-xl bg-[#111726] border border-slate-800/90 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar text-[11px]">
+            <!-- Populated by JS -->
           </div>
-          <button onclick="clearAuditLogs()" class="text-[11px] text-slate-400 hover:text-white">Clear</button>
         </div>
-        <p class="text-xs text-slate-400">Automatic secret redactor scrubs API keys & passwords before any prompt is sent.</p>
-        <div id="audit-log-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
-      </div>
-    </section>
 
-  </main>
+        <!-- Chat & Blueprint Feed -->
+        <div id="chat-feed" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-4">
+          <!-- Populated by JS -->
+        </div>
 
-  <!-- Bottom Mobile Navigation Bar -->
-  <nav class="bg-[#1E293B] border-t border-slate-800 grid grid-cols-4 pt-1.5 safe-bottom shrink-0">
+        <!-- Bottom Prompt Composer -->
+        <div class="px-3 sm:px-6 pb-3 pt-2 bg-gradient-to-t from-[#0B0F19] via-[#0B0F19] to-transparent shrink-0">
+          <div class="max-w-4xl mx-auto space-y-2">
+            <!-- Quick Idea Chips + Plan First Toggle -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex gap-1.5 overflow-x-auto no-scrollbar flex-1">
+                <button onclick="fillPrompt('Build a clean daily expense tracker with INR currency and category totals')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#141C2E] hover:bg-[#1B253C] text-slate-300 border border-slate-800 transition">💰 Expense Tracker</button>
+                <button onclick="fillPrompt('Build a mobile habit tracker with daily checkmarks and streak counter')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#141C2E] hover:bg-[#1B253C] text-slate-300 border border-slate-800 transition">✅ Habit Tracker</button>
+                <button onclick="fillPrompt('Build a sleek EMI and loan calculator with monthly breakdown and interactive sliders')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#141C2E] hover:bg-[#1B253C] text-slate-300 border border-slate-800 transition">🧮 EMI Calculator</button>
+                <button onclick="fillPrompt('Build a clean Kanban task board with To Do, In Progress, and Done columns')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#141C2E] hover:bg-[#1B253C] text-slate-300 border border-slate-800 transition">📋 Task Board</button>
+                <button onclick="fillPrompt('Build a modern dark personal portfolio landing page with projects and contact form')" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg bg-[#141C2E] hover:bg-[#1B253C] text-slate-300 border border-slate-800 transition">📊 Portfolio</button>
+              </div>
+              <button id="plan-toggle-btn" onclick="toggleBlueprintMode()" class="shrink-0 text-[11px] px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-colors">
+                <i data-lucide="clipboard-list" class="w-3 h-3"></i>
+                <span id="plan-toggle-label">Plan: ON</span>
+              </button>
+            </div>
+
+            <!-- Composer Bar -->
+            <div class="p-1.5 rounded-2xl bg-[#131A2B] border border-slate-700/80 focus-within:border-blue-500/70 flex items-center gap-2 shadow-xl transition">
+              <button onclick="openNewProjectModal()" title="New Project" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition shrink-0">
+                <i data-lucide="folder-plus" class="w-4 h-4"></i>
+              </button>
+              <input id="chat-input" type="text" placeholder="Describe your app or ask for a change..."
+                class="flex-1 bg-transparent py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none min-w-0"
+                onkeydown="if(event.key==='Enter') handleSend()" />
+
+              <!-- Inline Quick Model Pill -->
+              <button onclick="switchTab('vault')" id="composer-model-pill"
+                class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-slate-800 text-[11px] text-slate-300 hover:border-slate-600 transition shrink-0"
+                title="Change AI Provider or Model in Vault">
+                <i data-lucide="cpu" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span id="composer-model-label" class="max-w-[130px] truncate">gemini-4-hydrogen</span>
+              </button>
+
+              <button id="send-btn" onclick="handleSend()"
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5 shrink-0 shadow-md transition">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span id="send-btn-text">Plan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIVE PREVIEW -->
+      <section id="tab-preview" class="hidden h-full flex flex-col bg-[#080B12]">
+        <div class="px-3 sm:px-4 py-2 bg-[#111726] border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Sandboxed Preview
+            </span>
+            <span id="preview-file-count" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 files</span>
+          </div>
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <!-- Mobile / Desktop Viewport Switcher -->
+            <div class="hidden sm:flex items-center bg-[#0B0F19] p-0.5 rounded-lg border border-slate-800">
+              <button onclick="setPreviewViewport('desktop')" id="vp-desktop" class="p-1.5 rounded-md bg-slate-800 text-white" title="Desktop View">
+                <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="setPreviewViewport('mobile')" id="vp-mobile" class="p-1.5 rounded-md text-slate-400 hover:text-white" title="Mobile View">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <button onclick="refreshPreview()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i> Reload
+            </button>
+            <button onclick="exportZip()" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center gap-1">
+              <i data-lucide="download" class="w-3 h-3"></i> ZIP
+            </button>
+          </div>
+        </div>
+        <div class="flex-1 relative flex items-center justify-center p-0 sm:p-4 overflow-hidden">
+          <iframe id="preview-frame" sandbox="allow-scripts allow-forms allow-modals"
+            class="w-full h-full border-0 bg-white sm:rounded-xl sm:shadow-2xl transition-all duration-200"></iframe>
+          <div id="preview-empty" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-[#0B0F19]">
+            <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-3">
+              <i data-lucide="smartphone" class="w-7 h-7 text-slate-500"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-200">No App Built Yet</p>
+            <p class="text-xs text-slate-500 mt-1 max-w-xs">Go to the Build tab, describe an app, approve its Blueprint Plan, and it will run live right here.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CODE EDITOR & HISTORY -->
+      <section id="tab-code" class="hidden h-full flex flex-col">
+        <div class="px-3 sm:px-4 py-2 bg-[#111726] border-b border-slate-800 flex items-center justify-between shrink-0">
+          <div class="flex gap-1 bg-[#0B0F19] p-1 rounded-lg border border-slate-800">
+            <button id="subtab-files-btn" onclick="switchCodeSubtab('files')" class="px-3 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white">Files</button>
+            <button id="subtab-history-btn" onclick="switchCodeSubtab('history')" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-400">History</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="addNewFile()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1 border border-slate-700">
+              <i data-lucide="file-plus" class="w-3.5 h-3.5 text-blue-400"></i> Add File
+            </button>
+            <button onclick="exportZip()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white flex items-center gap-1.5">
+              <i data-lucide="archive" class="w-3.5 h-3.5"></i> Export ZIP
+            </button>
+          </div>
+        </div>
+
+        <!-- Files View -->
+        <div id="code-files-view" class="flex-1 flex flex-col overflow-hidden">
+          <div id="file-tabs" class="px-3 py-2 bg-[#0E1422] border-b border-slate-800 flex gap-2 overflow-x-auto no-scrollbar shrink-0 items-center"></div>
+          <textarea id="code-editor" spellcheck="false"
+            class="flex-1 w-full p-4 bg-[#080C15] text-emerald-300 font-mono text-xs leading-relaxed focus:outline-none resize-none"
+            placeholder="Generated multi-file code will appear here..."></textarea>
+          <div class="px-4 py-2.5 bg-[#111726] border-t border-slate-800 flex items-center justify-between shrink-0">
+            <button onclick="deleteCurrentFile()" id="delete-file-btn" class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs font-semibold text-red-300 hidden">
+              Delete File
+            </button>
+            <button onclick="saveManualCodeEdit()" class="ml-auto px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">
+              Save File Changes
+            </button>
+          </div>
+        </div>
+
+        <!-- History View -->
+        <div id="code-history-view" class="hidden flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 4: VAULT & KEYS -->
+      <section id="tab-vault" class="hidden h-full overflow-y-auto p-4 sm:p-6">
+        <div class="max-w-2xl mx-auto space-y-4">
+          <!-- AI Provider Settings -->
+          <div class="p-5 rounded-2xl glass-card space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                  <i data-lucide="cpu" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-white">AI Engine &amp; API Key Vault</h3>
+                  <p class="text-[11px] text-slate-400">Stored strictly in your device's local browser storage. Never sent anywhere else.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">Provider</label>
+                <select id="setting-provider" onchange="onProviderChange()" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500">
+                  <option value="gemini">Google Gemini (Recommended)</option>
+                  <option value="openai">OpenAI (GPT-4.1)</option>
+                  <option value="openrouter">OpenRouter (All Models)</option>
+                  <option value="groq">Groq (Ultra-Fast)</option>
+                  <option value="deepseek">DeepSeek</option>
+                  <option value="mistral">Mistral AI</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">Model ID</label>
+                <input id="setting-model" type="text" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">API Key</label>
+              <input id="setting-apikey" type="password" placeholder="Paste your API key (leave blank for Demo Mode)"
+                class="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition">
+                Save Vault Settings
+              </button>
+              <button onclick="clearApiKey()" class="px-4 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-xs font-semibold text-red-300 transition">
+                Clear Key
+              </button>
+            </div>
+          </div>
+
+          <!-- Optional PIN Lock -->
+          <div class="p-5 rounded-2xl glass-card space-y-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">App PIN Lock (Optional)</h3>
+                <p class="text-[11px] text-slate-400">Protect your studio and saved keys with a quick PIN.</p>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <input id="setting-pin" type="password" inputmode="numeric" maxlength="6" placeholder="Set 4-digit PIN (blank = off)"
+                class="flex-1 px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500" />
+              <button onclick="savePin()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white transition">
+                Save PIN
+              </button>
+            </div>
+          </div>
+
+          <!-- Mobile Audit Shortcut -->
+          <button onclick="switchTab('audit')" class="md:hidden w-full p-4 rounded-2xl glass-card flex items-center justify-between text-xs font-semibold text-slate-200">
+            <span class="flex items-center gap-2"><i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i> View Privacy Audit Log</span>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500"></i>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 5: AUDIT LOG -->
+      <section id="tab-audit" class="hidden h-full overflow-y-auto p-4 sm:p-6">
+        <div class="max-w-3xl mx-auto p-5 rounded-2xl glass-card space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <i data-lucide="shield-alert" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">Privacy Audit Log</h3>
+                <p class="text-[11px] text-slate-400">Automatic secret redactor scrubs API keys &amp; passwords before any prompt is sent.</p>
+              </div>
+            </div>
+            <button onclick="clearAuditLogs()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Clear Log</button>
+          </div>
+          <div id="audit-log-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- BOTTOM MOBILE NAVIGATION BAR (< md) -->
+  <nav class="md:hidden bg-[#111726] border-t border-slate-800 grid grid-cols-4 pt-1.5 safe-bottom shrink-0">
     <button onclick="switchTab('build')" id="nav-build" class="flex flex-col items-center py-1 text-blue-400">
       <i data-lucide="sparkles" class="w-5 h-5"></i>
       <span class="text-[10px] font-semibold mt-0.5">Build</span>
@@ -243,13 +444,13 @@
   </nav>
 
   <!-- Toast Notification -->
-  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900 border border-blue-500/50 text-xs font-semibold text-white shadow-xl"></div>
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#111726] border border-amber-400/50 text-xs font-semibold text-white shadow-2xl"></div>
 
 <script>
   // ================= STATE & STORAGE =================
   const STORAGE_KEY = 'vcontrol_appbuild_v1';
   const DEFAULT_MODELS = {
-    gemini: 'gemini-2.5-flash',
+    gemini: 'gemini-4-hydrogen',
     openai: 'gpt-4.1-mini',
     openrouter: 'google/gemini-2.5-flash',
     groq: 'llama-3.3-70b-versatile',
@@ -259,15 +460,23 @@
 
   let state = loadState();
   let activeFile = 'index.html';
+  let currentTab = 'build';
+  let previewViewport = 'desktop';
+  let isBusy = false;
+  let buildStage = 'idle'; // 'idle' | 'planning' | 'plan_ready' | 'building' | 'complete'
 
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (saved && Array.isArray(saved.projects)) return saved;
+      if (saved && Array.isArray(saved.projects)) {
+        if (typeof saved.planFirst !== 'boolean') saved.planFirst = true;
+        return saved;
+      }
     } catch {}
     const initialId = 'proj_' + Date.now();
     return {
-      settings: { provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '', pin: '' },
+      planFirst: true,
+      settings: { provider: 'gemini', model: 'gemini-4-hydrogen', apiKey: '', pin: '' },
       activeProjectId: initialId,
       auditLogs: [],
       projects: [{
@@ -275,9 +484,11 @@
         name: 'My First App',
         files: {},
         history: [],
+        pendingPlan: null,
         messages: [{
           role: 'assistant',
-          text: 'Welcome to V-Control AppBuild! Describe any app below (or tap a quick idea chip) and I will build it with a live preview right on your phone.'
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          text: 'Welcome to V-CONTROL AppBuild! Describe any app below or tap a quick-start chip. With Plan ON, I will generate an interactive Blueprint Plan for your approval before writing clean multi-file code.'
         }]
       }]
     };
@@ -288,14 +499,32 @@
   }
 
   function getProject() {
-    return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+    let proj = state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+    if (!proj.files) proj.files = {};
+    if (!proj.history) proj.history = [];
+    if (!proj.messages) proj.messages = [];
+    if (typeof proj.pendingPlan === 'undefined') proj.pendingPlan = null;
+    return proj;
+  }
+
+  function escHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function nowTime() {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
   function toast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
     el.classList.remove('hidden');
-    setTimeout(() => el.classList.add('hidden'), 2800);
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
   }
 
   // ================= SECRET REDACTOR =================
@@ -307,7 +536,8 @@
       /\bAIza[0-9A-Za-z_-]{30,}\b/g,
       /\bgsk_[A-Za-z0-9]{20,}\b/g,
       /\bsk-or-v1-[A-Za-z0-9]{20,}\b/g,
-      /\bghp_[A-Za-z0-9]{20,}\b/g
+      /\bghp_[A-Za-z0-9]{20,}\b/g,
+      /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^:\s]+:[^@\s]+@[^\s'"]+/gi
     ];
     let clean = text;
     for (const rx of patterns) {
@@ -318,15 +548,30 @@
 
   // ================= NAVIGATION =================
   function switchTab(tab) {
-    ['build', 'preview', 'code', 'vault'].forEach(t => {
-      document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
-      const nav = document.getElementById('nav-' + t);
-      nav.classList.toggle('text-blue-400', t === tab);
-      nav.classList.toggle('text-slate-400', t !== tab);
+    currentTab = tab;
+    const tabs = ['build', 'preview', 'code', 'vault', 'audit'];
+    tabs.forEach(t => {
+      const sec = document.getElementById('tab-' + t);
+      if (sec) sec.classList.toggle('hidden', t !== tab);
+
+      const mob = document.getElementById('nav-' + t);
+      if (mob) {
+        mob.classList.toggle('text-blue-400', t === tab);
+        mob.classList.toggle('text-slate-400', t !== tab);
+      }
+
+      const top = document.getElementById('top-nav-' + t);
+      if (top) {
+        top.className = t === tab
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-blue-600/20 text-blue-300 border border-blue-500/40'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent';
+      }
     });
+
     if (tab === 'preview') refreshPreview();
     if (tab === 'code') renderCodeTab();
     if (tab === 'vault') renderVaultTab();
+    if (tab === 'audit') renderAuditTab();
     lucide.createIcons();
   }
 
@@ -342,6 +587,53 @@
     if (sub === 'history') renderHistory();
   }
 
+  function setPreviewViewport(mode) {
+    previewViewport = mode;
+    const frame = document.getElementById('preview-frame');
+    const desk = document.getElementById('vp-desktop');
+    const mob = document.getElementById('vp-mobile');
+    if (mode === 'mobile') {
+      frame.style.maxWidth = '390px';
+      frame.style.height = '100%';
+      mob.className = 'p-1.5 rounded-md bg-slate-800 text-white';
+      desk.className = 'p-1.5 rounded-md text-slate-400 hover:text-white';
+    } else {
+      frame.style.maxWidth = '100%';
+      frame.style.height = '100%';
+      desk.className = 'p-1.5 rounded-md bg-slate-800 text-white';
+      mob.className = 'p-1.5 rounded-md text-slate-400 hover:text-white';
+    }
+  }
+
+  function toggleSidebarHistory() {
+    const list = document.getElementById('sidebar-history-list');
+    const chev = document.getElementById('sidebar-history-chevron');
+    const isHidden = list.classList.toggle('hidden');
+    chev.style.transform = isHidden ? '' : 'rotate(180deg)';
+  }
+
+  function toggleBlueprintMode() {
+    state.planFirst = !state.planFirst;
+    persist();
+    updatePlanToggleUI();
+    toast(state.planFirst ? 'Blueprint Plan step ON' : 'Direct Build mode ON');
+  }
+
+  function updatePlanToggleUI() {
+    const btn = document.getElementById('plan-toggle-btn');
+    const lbl = document.getElementById('plan-toggle-label');
+    const sendText = document.getElementById('send-btn-text');
+    if (state.planFirst) {
+      btn.className = 'shrink-0 text-[11px] px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-colors bg-blue-500/15 border-blue-500/40 text-blue-300';
+      lbl.textContent = 'Plan: ON';
+      if (!isBusy) sendText.textContent = 'Plan';
+    } else {
+      btn.className = 'shrink-0 text-[11px] px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-colors bg-[#141C2E] border-slate-800 text-slate-400';
+      lbl.textContent = 'Plan: OFF';
+      if (!isBusy) sendText.textContent = 'Go';
+    }
+  }
+
   // ================= PROJECTS =================
   function openNewProjectModal() {
     const name = prompt('Name your new app:', 'App #' + (state.projects.length + 1));
@@ -352,9 +644,16 @@
       name: name.trim(),
       files: {},
       history: [],
-      messages: [{ role: 'assistant', text: `Created "${name.trim()}". Describe what you want this app to do!` }]
+      pendingPlan: null,
+      messages: [{
+        role: 'assistant',
+        time: nowTime(),
+        text: `Created "${name.trim()}". Describe what you want this app to do and I will draft your Blueprint Plan!`
+      }]
     });
     state.activeProjectId = id;
+    state.planFirst = true;
+    buildStage = 'idle';
     persist();
     renderAll();
     switchTab('build');
@@ -362,89 +661,25 @@
 
   function selectProject(id) {
     state.activeProjectId = id;
+    const proj = getProject();
+    activeFile = Object.keys(proj.files)[0] || 'index.html';
+    buildStage = proj.pendingPlan ? 'plan_ready' : (Object.keys(proj.files).length ? 'complete' : 'idle');
     persist();
     renderAll();
+    if (currentTab === 'preview') refreshPreview();
+    if (currentTab === 'code') renderCodeTab();
   }
 
-  // ================= AI GENERATION & DEMO ENGINE =================
-  function fillPrompt(text) {
-    document.getElementById('chat-input').value = text;
-    document.getElementById('chat-input').focus();
+  function openFileFromSidebar(filename) {
+    activeFile = filename;
+    switchTab('code');
+    switchCodeSubtab('files');
+    renderCodeTab();
   }
 
-  async function handleSend() {
-    const input = document.getElementById('chat-input');
-    const rawPrompt = input.value.trim();
-    if (!rawPrompt) return;
-    input.value = '';
-
-    const proj = getProject();
-    const { clean, count } = redactSecrets(rawPrompt);
-    proj.messages.push({ role: 'user', text: clean + (count ? ` (${count} secret redacted)` : '') });
-    renderChat();
-
-    const btn = document.getElementById('send-btn');
-    btn.disabled = true;
-    btn.innerHTML = '<span>Building...</span>';
-
-    try {
-      const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
-      state.auditLogs.unshift({
-        time: new Date().toLocaleTimeString(),
-        provider: hasKey ? state.settings.provider : 'demo-offline',
-        model: hasKey ? state.settings.model : 'built-in-template',
-        redactions: count,
-        preview: clean.slice(0, 120)
-      });
-      if (state.auditLogs.length > 50) state.auditLogs.pop();
-
-      let htmlCode = '';
-      if (!hasKey) {
-        await new Promise(r => setTimeout(r, 700));
-        htmlCode = generateDemoApp(clean, proj.name);
-      } else {
-        htmlCode = await callRealAI(clean, proj.files['index.html'] || '');
-      }
-
-      // Save snapshot for rollback
-      proj.history.unshift({
-        id: 'v_' + Date.now(),
-        time: new Date().toLocaleTimeString(),
-        label: clean.slice(0, 50),
-        files: { ...proj.files }
-      });
-      if (proj.history.length > 15) proj.history.pop();
-
-      proj.files['index.html'] = htmlCode;
-      proj.messages.push({
-        role: 'assistant',
-        text: hasKey
-          ? `Done! I updated index.html using ${state.settings.provider} (${state.settings.model}). Tap "Preview" below to test your app!`
-          : 'Built in Demo Mode! Tap "Preview" below to try it live. (Add an API key in the Vault tab anytime for custom AI builds.)'
-      });
-      persist();
-      renderAll();
-      toast('App ready! Opening Preview...');
-      setTimeout(() => switchTab('preview'), 400);
-    } catch (err) {
-      proj.messages.push({ role: 'assistant', text: 'Error: ' + (err.message || err) });
-      persist();
-      renderChat();
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="sparkles" class="w-4 h-4"></i><span>Go</span>';
-      lucide.createIcons();
-    }
-  }
-
-  async function callRealAI(userPrompt, existingHtml) {
+  // ================= UNIFIED AI CALLER =================
+  async function callProviderRaw(systemPrompt, userPrompt) {
     const { provider, model, apiKey } = state.settings;
-    const systemPrompt = `You are an expert mobile web app builder. Return ONLY a single complete, self-contained HTML5 file (starting with <!DOCTYPE html>) using Tailwind CSS CDN (<script src="https://cdn.tailwindcss.com"><\/script>) with clean mobile-first UI and working inline JavaScript. Do NOT wrap in markdown fences or add explanations.`;
-    const fullUser = existingHtml
-      ? `Update this existing app based on the user request: "${userPrompt}"\n\nExisting HTML:\n${existingHtml}`
-      : `Build a complete, working, mobile-friendly web app for: "${userPrompt}"`;
-
-    let text = '';
     if (provider === 'gemini') {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
@@ -452,12 +687,12 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: fullUser }] }]
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
         })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || 'Gemini API error');
-      text = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+      return data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
     } else {
       const endpoints = {
         openai: 'https://api.openai.com/v1/chat/completions',
@@ -473,40 +708,373 @@
           model,
           messages: [
             { role: 'system', content: systemPrompt },
-            { role: 'user', content: fullUser }
+            { role: 'user', content: userPrompt }
           ]
         })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || provider + ' API error');
-      text = data.choices?.[0]?.message?.content || '';
+      return data.choices?.[0]?.message?.content || '';
     }
-    return text.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
   }
 
-  function generateDemoApp(promptText, appName) {
-    const title = appName || 'My Mobile App';
-    return `<!DOCTYPE html>
+  function logAudit(action, preview, redactions, filesIncluded) {
+    const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
+    state.auditLogs.unshift({
+      time: nowTime(),
+      provider: hasKey ? state.settings.provider : 'demo-offline',
+      model: hasKey ? state.settings.model : 'built-in-template',
+      action,
+      redactions,
+      files: filesIncluded || [],
+      preview: preview.slice(0, 140)
+    });
+    if (state.auditLogs.length > 60) state.auditLogs.pop();
+  }
+
+  // ================= STEP 1: BLUEPRINT PLANNER =================
+  function fillPrompt(text) {
+    const input = document.getElementById('chat-input');
+    input.value = text;
+    input.focus();
+  }
+
+  function setBusy(busy, label) {
+    isBusy = busy;
+    const btn = document.getElementById('send-btn');
+    const txt = document.getElementById('send-btn-text');
+    btn.disabled = busy;
+    if (busy) {
+      txt.textContent = label || 'Working...';
+    } else {
+      updatePlanToggleUI();
+    }
+  }
+
+  async function handleSend() {
+    if (isBusy) return;
+    const input = document.getElementById('chat-input');
+    const rawPrompt = input.value.trim();
+    if (!rawPrompt) return;
+    input.value = '';
+
+    const proj = getProject();
+    const { clean, count } = redactSecrets(rawPrompt);
+    proj.messages.push({
+      role: 'user',
+      time: nowTime(),
+      text: clean + (count ? ` (${count} secret redacted)` : '')
+    });
+    persist();
+    renderChat();
+
+    if (state.planFirst) {
+      await generateBlueprintPlan(clean, count);
+    } else {
+      await executeMultiFileBuild(clean, null, count);
+    }
+  }
+
+  async function generateBlueprintPlan(promptText, redactionsCount) {
+    const proj = getProject();
+    buildStage = 'planning';
+    renderStepper();
+    setBusy(true, 'Planning...');
+    try {
+      const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
+      const existingNames = Object.keys(proj.files);
+      logAudit('BLUEPRINT_PLAN', promptText, redactionsCount, existingNames);
+
+      let plan = null;
+      if (!hasKey) {
+        await new Promise(r => setTimeout(r, 450));
+        plan = {
+          prompt: promptText,
+          title: proj.name,
+          summary: `Mobile-first web app for: ${promptText}`,
+          features: [
+            { text: 'Responsive mobile-first UI with crisp dark/light polish', checked: true },
+            { text: 'Interactive controls with instant real-time updates', checked: true },
+            { text: 'Automatic localStorage persistence so data stays saved', checked: true },
+            { text: 'Summary breakdown cards and quick reset action', checked: true }
+          ],
+          files: [
+            { name: 'index.html', desc: 'Main semantic layout and structure', checked: true },
+            { name: 'styles.css', desc: 'Custom visual polish and responsive rules', checked: true },
+            { name: 'app.js', desc: 'Interactive state, logic, and localStorage sync', checked: true }
+          ]
+        };
+      } else {
+        const systemPrompt = `You are a senior mobile app architect. Given the user's app idea, output ONLY a valid JSON object (no markdown fences, no extra text) with this exact schema:
+{
+  "title": "Short App Name",
+  "summary": "1-sentence plain-English description",
+  "features": ["Feature 1", "Feature 2", "Feature 3", "Feature 4"],
+  "files": [
+    {"name": "index.html", "desc": "Main app structure"},
+    {"name": "styles.css", "desc": "Custom styling and transitions"},
+    {"name": "app.js", "desc": "Core interactive logic and localStorage"}
+  ]
+}
+Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly in a browser without a bundler.`;
+
+        const userMsg = existingNames.length
+          ? `Existing project files: ${existingNames.join(', ')}.\nUser request: ${promptText}`
+          : `New app idea: ${promptText}`;
+
+        const raw = await callProviderRaw(systemPrompt, userMsg);
+        const jsonMatch = raw.match(/\{[\s\S]*\}/);
+        const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
+
+        plan = {
+          prompt: promptText,
+          title: parsed.title || proj.name,
+          summary: parsed.summary || promptText,
+          features: (Array.isArray(parsed.features) ? parsed.features : ['Core interactive UI', 'Local data persistence']).map(f => ({
+            text: typeof f === 'string' ? f : (f.text || String(f)),
+            checked: true
+          })),
+          files: (Array.isArray(parsed.files) && parsed.files.length ? parsed.files : [
+            { name: 'index.html', desc: 'Main HTML layout' },
+            { name: 'styles.css', desc: 'Custom styles' },
+            { name: 'app.js', desc: 'App logic' }
+          ]).map(f => ({
+            name: String(f.name || 'index.html').replace(/^\/+/, ''),
+            desc: String(f.desc || 'Project file'),
+            checked: true
+          }))
+        };
+      }
+
+      proj.pendingPlan = plan;
+      buildStage = 'plan_ready';
+      persist();
+      renderAll();
+      toast('Blueprint Plan ready! Review & approve.');
+    } catch (err) {
+      buildStage = Object.keys(proj.files).length ? 'complete' : 'idle';
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Plan Error: ' + (err.message || err) });
+      persist();
+      renderAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ================= BLUEPRINT EDIT HANDLERS =================
+  function togglePlanFeature(idx) {
+    const proj = getProject();
+    if (!proj.pendingPlan) return;
+    proj.pendingPlan.features[idx].checked = !proj.pendingPlan.features[idx].checked;
+    persist();
+    renderChat();
+  }
+
+  function addPlanFeature() {
+    const proj = getProject();
+    if (!proj.pendingPlan) return;
+    const text = prompt('Add a feature to this Blueprint:');
+    if (!text || !text.trim()) return;
+    proj.pendingPlan.features.push({ text: text.trim(), checked: true });
+    persist();
+    renderChat();
+  }
+
+  function togglePlanFile(idx) {
+    const proj = getProject();
+    if (!proj.pendingPlan) return;
+    const f = proj.pendingPlan.files[idx];
+    if (f.name === 'index.html') { toast('index.html is required'); return; }
+    f.checked = !f.checked;
+    persist();
+    renderChat();
+  }
+
+  function addPlanFile() {
+    const proj = getProject();
+    if (!proj.pendingPlan) return;
+    const name = prompt('New file name (e.g., data.js or utils.js):');
+    if (!name || !name.trim()) return;
+    const cleanName = name.trim().replace(/[^a-zA-Z0-9._/-]/g, '');
+    if (!cleanName) return;
+    proj.pendingPlan.files.push({ name: cleanName, desc: 'Custom user file', checked: true });
+    persist();
+    renderChat();
+  }
+
+  function cancelPlan() {
+    const proj = getProject();
+    proj.pendingPlan = null;
+    buildStage = Object.keys(proj.files).length ? 'complete' : 'idle';
+    proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Blueprint canceled. Type a revised idea whenever you are ready.' });
+    persist();
+    renderAll();
+  }
+
+  async function approveAndBuildPlan() {
+    if (isBusy) return;
+    const proj = getProject();
+    if (!proj.pendingPlan) return;
+    const plan = proj.pendingPlan;
+    if (plan.title && proj.name === 'My First App') {
+      proj.name = plan.title;
+    }
+    proj.pendingPlan = null;
+    persist();
+    renderAll();
+    await executeMultiFileBuild(plan.prompt, plan, 0);
+  }
+
+  // ================= STEP 2: MULTI-FILE BUILDER =================
+  function parseMultiFileOutput(rawText) {
+    const files = {};
+    const regex = /===FILE:\s*([^\r\n=]+?)===\r?\n([\s\S]*?)===END_FILE===/g;
+    let match;
+    while ((match = regex.exec(rawText)) !== null) {
+      const fname = match[1].trim().replace(/^\/+/, '');
+      let content = match[2].trim();
+      content = content.replace(/^```[a-zA-Z0-9_-]*\r?\n/, '').replace(/\r?\n```$/, '').trim();
+      if (fname && content) files[fname] = content;
+    }
+    if (Object.keys(files).length === 0) {
+      const cleaned = rawText.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+      if (cleaned) files['index.html'] = cleaned;
+    }
+    return files;
+  }
+
+  async function executeMultiFileBuild(promptText, approvedPlan, redactionsCount) {
+    const proj = getProject();
+    buildStage = 'building';
+    renderStepper();
+    setBusy(true, 'Building...');
+    try {
+      const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
+      const existingFileNames = Object.keys(proj.files);
+      logAudit('MULTI_FILE_BUILD', promptText, redactionsCount, existingFileNames);
+
+      let generatedFiles = {};
+      if (!hasKey) {
+        await new Promise(r => setTimeout(r, 650));
+        generatedFiles = generateDemoMultiFileApp(promptText, approvedPlan ? approvedPlan.title : proj.name);
+      } else {
+        const targetFiles = approvedPlan
+          ? approvedPlan.files.filter(f => f.checked).map(f => `${f.name} (${f.desc})`).join(', ')
+          : (existingFileNames.length ? existingFileNames.join(', ') : 'index.html, styles.css, app.js');
+
+        const selectedFeatures = approvedPlan
+          ? approvedPlan.features.filter(f => f.checked).map((f, i) => `${i + 1}. ${f.text}`).join('\n')
+          : promptText;
+
+        const systemPrompt = `You are an expert mobile-first web app engineer.
+Generate clean, complete, production-ready multi-file web code (HTML, CSS, JS) that runs directly in a browser without any build step.
+You MAY use Tailwind CSS via CDN (<script src="https://cdn.tailwindcss.com"><\/script>) inside index.html, and link local files with <link rel="stylesheet" href="styles.css"> and <script src="app.js"><\/script>.
+CRITICAL OUTPUT FORMAT: Output EVERY file wrapped strictly in these exact markers with NO markdown code fences or extra commentary:
+===FILE: index.html===
+<!DOCTYPE html>
+...
+===END_FILE===
+===FILE: styles.css===
+...
+===END_FILE===
+===FILE: app.js===
+...
+===END_FILE===`;
+
+        let existingContext = '';
+        if (existingFileNames.length > 0) {
+          existingContext = '\n\nCURRENT PROJECT FILES (update or keep consistent):\n' +
+            existingFileNames.map(n => `===FILE: ${n}===\n${proj.files[n]}\n===END_FILE===`).join('\n\n');
+        }
+
+        const userMsg = `App Name: ${approvedPlan ? approvedPlan.title : proj.name}
+User Request: ${promptText}
+Approved Features:
+${selectedFeatures}
+
+Required Files to Generate: ${targetFiles}${existingContext}`;
+
+        const raw = await callProviderRaw(systemPrompt, userMsg);
+        generatedFiles = parseMultiFileOutput(raw);
+      }
+
+      if (Object.keys(generatedFiles).length === 0) {
+        throw new Error('AI returned an empty response. Please try again.');
+      }
+
+      if (Object.keys(proj.files).length > 0) {
+        proj.history.unshift({
+          id: 'v_' + Date.now(),
+          time: nowTime(),
+          label: promptText.slice(0, 55),
+          files: JSON.parse(JSON.stringify(proj.files))
+        });
+        if (proj.history.length > 15) proj.history.pop();
+      }
+
+      for (const [fname, content] of Object.entries(generatedFiles)) {
+        proj.files[fname] = content;
+      }
+
+      const featureList = approvedPlan
+        ? approvedPlan.features.filter(f => f.checked).map(f => f.text)
+        : [
+            `Updated project based on: "${promptText.slice(0, 75)}"`,
+            `Generated ${Object.keys(generatedFiles).length} clean project file(s)`,
+            'Ready for sandboxed Live Preview & ZIP Export'
+          ];
+
+      proj.messages.push({
+        role: 'assistant',
+        type: 'build_card',
+        time: nowTime(),
+        title: approvedPlan ? approvedPlan.title : proj.name,
+        fileCount: Object.keys(proj.files).length,
+        engine: hasKey ? `${state.settings.provider} · ${state.settings.model}` : 'Demo Mode (Add API key in Vault for live AI)',
+        features: featureList
+      });
+
+      buildStage = 'complete';
+      state.planFirst = false;
+      persist();
+      renderAll();
+      toast('Build complete! Ready to preview.');
+    } catch (err) {
+      buildStage = Object.keys(proj.files).length ? 'complete' : 'idle';
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Build Error: ' + (err.message || err) });
+      persist();
+      renderAll();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function generateDemoMultiFileApp(promptText, appName) {
+    const title = escHtml(appName || 'My Mobile App');
+    const desc = escHtml(promptText);
+    return {
+      'index.html': `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${title}</title>
   <script src="https://cdn.tailwindcss.com"><\/script>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="bg-slate-950 text-white min-h-screen p-4 font-sans">
   <div class="max-w-md mx-auto space-y-4">
-    <div class="p-4 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 shadow-lg">
-      <div class="text-xs uppercase tracking-wider text-blue-200">V-Control Generated App</div>
+    <div class="hero-card p-5 rounded-2xl shadow-lg">
+      <div class="text-[11px] uppercase tracking-wider text-amber-200 font-semibold">V-CONTROL Multi-File Demo</div>
       <h1 class="text-xl font-bold mt-1">${title}</h1>
-      <p class="text-xs text-blue-100 mt-1 opacity-90">${promptText.replace(/</g, '&lt;')}</p>
+      <p class="text-xs text-slate-200 mt-1 opacity-90">${desc}</p>
     </div>
     <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
       <div class="flex gap-2">
         <input id="item-name" placeholder="Add an entry..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
         <input id="item-val" type="number" placeholder="₹0" class="w-24 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
       </div>
-      <button onclick="addItem()" class="w-full py-2.5 rounded-xl bg-blue-600 font-semibold text-sm">Add Entry</button>
+      <button onclick="addItem()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-sm">Add Entry</button>
     </div>
     <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex justify-between items-center">
       <span class="text-xs text-slate-400">Total</span>
@@ -514,64 +1082,149 @@
     </div>
     <ul id="list" class="space-y-2"></ul>
   </div>
-  <script>
-    const items = [];
-    function addItem() {
-      const name = document.getElementById('item-name').value.trim();
-      const val = Number(document.getElementById('item-val').value) || 0;
-      if (!name) return;
-      items.unshift({ name, val });
-      document.getElementById('item-name').value = '';
-      document.getElementById('item-val').value = '';
-      render();
-    }
-    function render() {
-      const total = items.reduce((s, i) => s + i.val, 0);
-      document.getElementById('total').textContent = '₹' + total.toLocaleString();
-      document.getElementById('list').innerHTML = items.map((i, idx) =>
-        '<li class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between text-sm"><span>' + i.name + '</span><span class="text-emerald-400 font-semibold">₹' + i.val + '</span></li>'
-      ).join('');
-    }
-  <\/script>
+  <script src="app.js"><\/script>
 </body>
-</html>`;
+</html>`,
+      'styles.css': `.hero-card {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+li { transition: transform 0.15s ease; }
+li:active { transform: scale(0.98); }`,
+      'app.js': `const items = JSON.parse(localStorage.getItem('demo_items') || '[]');
+function addItem() {
+  const nameEl = document.getElementById('item-name');
+  const valEl = document.getElementById('item-val');
+  const name = nameEl.value.trim();
+  const val = Number(valEl.value) || 0;
+  if (!name) return;
+  items.unshift({ name, val });
+  localStorage.setItem('demo_items', JSON.stringify(items));
+  nameEl.value = '';
+  valEl.value = '';
+  render();
+}
+function render() {
+  const total = items.reduce((s, i) => s + i.val, 0);
+  document.getElementById('total').textContent = '₹' + total.toLocaleString();
+  document.getElementById('list').innerHTML = items.map(i =>
+    '<li class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between text-sm"><span>' + i.name + '</span><span class="text-emerald-400 font-semibold">₹' + i.val + '</span></li>'
+  ).join('');
+}
+render();`
+    };
   }
 
-  // ================= PREVIEW, CODE & ZIP =================
+  // ================= SMART MULTI-FILE PREVIEW BUNDLER =================
+  function buildBundledPreviewHtml(files) {
+    let html = files['index.html'];
+    if (!html) {
+      const firstHtml = Object.keys(files).find(k => k.endsWith('.html'));
+      if (!firstHtml) return '';
+      html = files[firstHtml];
+    }
+
+    const inlinedCss = new Set();
+    const inlinedJs = new Set();
+
+    html = html.replace(/<link\s+[^>]*href=["'](?:\.\/)?([^"']+\.css)["'][^>]*>/gi, (match, fname) => {
+      if (files[fname]) {
+        inlinedCss.add(fname);
+        return `<style>\n/* ${fname} */\n${files[fname]}\n</style>`;
+      }
+      return match;
+    });
+
+    const scriptTagRegex = new RegExp('<script\\s+[^>]*src=["\'](?:\\.\\/)?([^"\']+\\.js)["\'][^>]*>\\s*<\\/script>', 'gi');
+    html = html.replace(scriptTagRegex, (match, fname) => {
+      if (files[fname]) {
+        inlinedJs.add(fname);
+        return `<script>\n// ${fname}\n${files[fname]}\n<\/script>`;
+      }
+      return match;
+    });
+
+    const extraCss = Object.keys(files)
+      .filter(k => k.endsWith('.css') && !inlinedCss.has(k))
+      .map(k => `<style>\n/* ${k} */\n${files[k]}\n</style>`)
+      .join('\n');
+    const extraJs = Object.keys(files)
+      .filter(k => k.endsWith('.js') && !inlinedJs.has(k))
+      .map(k => `<script>\n// ${k}\n${files[k]}\n<\/script>`)
+      .join('\n');
+
+    if (extraCss) html = html.includes('</head>') ? html.replace('</head>', extraCss + '\n</head>') : extraCss + '\n' + html;
+    if (extraJs) html = html.includes('</body>') ? html.replace('</body>', extraJs + '\n</body>') : html + '\n' + extraJs;
+    return html;
+  }
+
   function refreshPreview() {
     const proj = getProject();
-    const html = proj.files['index.html'];
+    const fileCount = Object.keys(proj.files).length;
+    document.getElementById('preview-file-count').textContent = `${fileCount} file${fileCount === 1 ? '' : 's'}`;
+    const bundled = buildBundledPreviewHtml(proj.files);
     const frame = document.getElementById('preview-frame');
     const empty = document.getElementById('preview-empty');
-    if (html) {
+    if (bundled) {
       empty.classList.add('hidden');
-      frame.srcdoc = html;
+      frame.srcdoc = bundled;
     } else {
       empty.classList.remove('hidden');
       frame.srcdoc = '';
     }
   }
 
+  // ================= MULTI-FILE CODE EDITOR & ZIP =================
   function renderCodeTab() {
     const proj = getProject();
     const names = Object.keys(proj.files);
     const tabsEl = document.getElementById('file-tabs');
     const editor = document.getElementById('code-editor');
+    const delBtn = document.getElementById('delete-file-btn');
+
     if (names.length === 0) {
       tabsEl.innerHTML = '<span class="text-xs text-slate-500">No files generated yet</span>';
       editor.value = '';
+      delBtn.classList.add('hidden');
       return;
     }
     if (!proj.files[activeFile]) activeFile = names[0];
     tabsEl.innerHTML = names.map(n =>
-      `<button onclick="selectFile('${n}')" class="px-3 py-1 rounded-lg text-xs font-mono ${n === activeFile ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}">${n}</button>`
+      `<button onclick="selectFile('${escHtml(n)}')" class="shrink-0 px-3 py-1 rounded-lg text-xs font-mono transition ${n === activeFile ? 'bg-blue-600 text-white' : 'bg-[#141C2E] text-slate-300 border border-slate-800 hover:border-slate-600'}">${escHtml(n)}</button>`
     ).join('');
     editor.value = proj.files[activeFile] || '';
+    delBtn.classList.toggle('hidden', names.length <= 1);
   }
 
   function selectFile(name) {
     activeFile = name;
     renderCodeTab();
+  }
+
+  function addNewFile() {
+    const proj = getProject();
+    const name = prompt('Enter new file name (e.g. utils.js, extra.css):');
+    if (!name || !name.trim()) return;
+    const clean = name.trim().replace(/[^a-zA-Z0-9._/-]/g, '');
+    if (!clean) return;
+    if (!proj.files[clean]) proj.files[clean] = '';
+    activeFile = clean;
+    persist();
+    renderAll();
+    renderCodeTab();
+    toast('Added ' + clean);
+  }
+
+  function deleteCurrentFile() {
+    const proj = getProject();
+    if (!activeFile || !proj.files[activeFile]) return;
+    if (!confirm(`Delete ${activeFile}?`)) return;
+    delete proj.files[activeFile];
+    activeFile = Object.keys(proj.files)[0] || 'index.html';
+    persist();
+    renderAll();
+    renderCodeTab();
+    toast('File deleted');
   }
 
   function saveManualCodeEdit() {
@@ -586,28 +1239,32 @@
     const proj = getProject();
     const el = document.getElementById('code-history-view');
     if (!proj.history.length) {
-      el.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">No previous versions saved yet.</p>';
+      el.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">No previous snapshots saved yet.</p>';
       return;
     }
-    el.innerHTML = proj.history.map((h, i) => `
-      <div class="p-3 rounded-xl bg-[#1E293B] border border-slate-700 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="text-xs font-semibold text-white truncate">${h.label}</div>
-          <div class="text-[11px] text-slate-400">${h.time}</div>
+    el.innerHTML = proj.history.map((h, i) => {
+      const fCount = Object.keys(h.files || {}).length;
+      return `
+        <div class="p-3.5 rounded-xl glass-card flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-white truncate">${escHtml(h.label)}</div>
+            <div class="text-[11px] text-slate-400">${escHtml(h.time)} · ${fCount} file(s)</div>
+          </div>
+          <button onclick="rollbackVersion(${i})" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-xs font-semibold text-white shrink-0 transition">
+            Rollback
+          </button>
         </div>
-        <button onclick="rollbackVersion(${i})" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-blue-600 text-xs font-semibold text-white shrink-0">
-          Rollback
-        </button>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   function rollbackVersion(idx) {
     const proj = getProject();
     const snap = proj.history[idx];
     if (!snap) return;
-    proj.files = { ...snap.files };
+    proj.files = JSON.parse(JSON.stringify(snap.files));
     persist();
+    renderAll();
     renderCodeTab();
     toast('Rolled back to ' + snap.time);
   }
@@ -617,16 +1274,19 @@
     const names = Object.keys(proj.files);
     if (!names.length) { toast('Build an app first!'); return; }
     const zip = new JSZip();
-    for (const n of names) zip.file(n, proj.files[n]);
+    const folderSlug = proj.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vcontrol-app';
+    for (const n of names) {
+      zip.file(`${folderSlug}/${n}`, proj.files[n]);
+    }
     const blob = await zip.generateAsync({ type: 'blob' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = proj.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.zip';
+    a.download = folderSlug + '.zip';
     a.click();
-    toast('Downloaded ZIP!');
+    toast(`Downloaded ${folderSlug}.zip (${names.length} files)!`);
   }
 
-  // ================= VAULT & SETTINGS =================
+  // ================= VAULT & AUDIT =================
   function onProviderChange() {
     const prov = document.getElementById('setting-provider').value;
     document.getElementById('setting-model').value = DEFAULT_MODELS[prov] || '';
@@ -637,22 +1297,25 @@
     document.getElementById('setting-model').value = state.settings.model || DEFAULT_MODELS.gemini;
     document.getElementById('setting-apikey').value = state.settings.apiKey || '';
     document.getElementById('setting-pin').value = state.settings.pin || '';
+  }
 
+  function renderAuditTab() {
     const list = document.getElementById('audit-log-list');
     if (!state.auditLogs.length) {
-      list.innerHTML = '<p class="text-xs text-slate-500">No AI requests logged yet.</p>';
-    } else {
-      list.innerHTML = state.auditLogs.map(l => `
-        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
-          <div class="flex justify-between text-[11px]">
-            <span class="font-bold text-blue-400 uppercase">${l.provider} · ${l.model}</span>
-            <span class="text-slate-500">${l.time}</span>
-          </div>
-          <div class="text-slate-300 truncate">${l.preview}</div>
-          ${l.redactions ? `<div class="text-[10px] text-red-400">${l.redactions} secret(s) scrubbed</div>` : ''}
-        </div>
-      `).join('');
+      list.innerHTML = '<p class="text-xs text-slate-500 text-center py-8">No AI requests logged yet.</p>';
+      return;
     }
+    list.innerHTML = state.auditLogs.map(l => `
+      <div class="p-3 rounded-xl bg-[#0B0F19] border border-slate-800 text-xs space-y-1">
+        <div class="flex justify-between text-[11px]">
+          <span class="font-bold text-blue-400 uppercase">${escHtml(l.provider)} · ${escHtml(l.model)}</span>
+          <span class="text-slate-500">${escHtml(l.time)}</span>
+        </div>
+        ${l.action ? `<div class="text-[10px] text-emerald-400 font-semibold">${escHtml(l.action)}${l.files && l.files.length ? ' · Files: ' + escHtml(l.files.join(', ')) : ''}</div>` : ''}
+        <div class="text-slate-300 truncate">${escHtml(l.preview)}</div>
+        ${l.redactions ? `<div class="text-[10px] text-red-400">${l.redactions} secret(s) scrubbed</div>` : ''}
+      </div>
+    `).join('');
   }
 
   function saveSettings() {
@@ -660,15 +1323,15 @@
     state.settings.model = document.getElementById('setting-model').value.trim();
     state.settings.apiKey = document.getElementById('setting-apikey').value.trim();
     persist();
-    updateBadge();
-    toast('Settings saved on phone!');
+    renderAll();
+    toast('Vault settings saved on device!');
   }
 
   function clearApiKey() {
     state.settings.apiKey = '';
     document.getElementById('setting-apikey').value = '';
     persist();
-    updateBadge();
+    renderAll();
     toast('API key removed');
   }
 
@@ -691,50 +1354,331 @@
   function clearAuditLogs() {
     state.auditLogs = [];
     persist();
-    renderVaultTab();
+    renderAll();
+    renderAuditTab();
   }
 
-  // ================= RENDERERS =================
-  function updateBadge() {
-    const badge = document.getElementById('mode-badge');
-    const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.length > 5);
-    if (hasKey) {
-      badge.textContent = state.settings.provider.toUpperCase() + ' Live';
-      badge.className = 'text-[10px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-    } else {
-      badge.textContent = 'Demo Mode';
-      badge.className = 'text-[10px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+  // ================= UI RENDERERS =================
+  function fileIconName(fname) {
+    if (fname.endsWith('.html')) return 'file-code';
+    if (fname.endsWith('.css')) return 'palette';
+    if (fname.endsWith('.js')) return 'braces';
+    if (fname.endsWith('.json')) return 'file-json';
+    return 'file-text';
+  }
+
+  function renderStepper() {
+    const proj = getProject();
+    const hasFiles = Object.keys(proj.files).length > 0;
+    const hasPlan = Boolean(proj.pendingPlan);
+
+    let s2Badge = '';
+    let s3Badge = '';
+    if (buildStage === 'planning') {
+      s2Badge = '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold">Drafting</span>';
+    } else if (hasPlan || buildStage === 'plan_ready') {
+      s2Badge = '<span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] font-semibold">Review</span>';
+    } else if (buildStage === 'building') {
+      s2Badge = '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold">Approved</span>';
+      s3Badge = '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-semibold">Coding...</span>';
+    } else if (hasFiles) {
+      s2Badge = '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold">Approved</span>';
+      s3Badge = '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold">Complete</span>';
     }
+
+    document.getElementById('workflow-stepper').innerHTML = `
+      <div class="flex items-center gap-1.5 shrink-0 text-slate-200 font-medium">
+        <span class="text-slate-400">1.</span> User Prompt
+      </div>
+      <span class="text-slate-600 shrink-0">→</span>
+      <div class="flex items-center gap-1.5 shrink-0 ${s2Badge ? 'text-white font-medium' : 'text-slate-400'}">
+        <span class="text-slate-500">2.</span> Blueprint Plan ${s2Badge}
+      </div>
+      <span class="text-slate-600 shrink-0">→</span>
+      <div class="flex items-center gap-1.5 shrink-0 ${s3Badge ? 'text-white font-medium' : 'text-slate-400'}">
+        <span class="text-slate-500">3.</span> Code Generation ${s3Badge}
+      </div>
+      <span class="text-slate-600 shrink-0">→</span>
+      <button onclick="switchTab('preview')" class="flex items-center gap-1.5 shrink-0 ${hasFiles ? 'text-emerald-400 font-semibold hover:underline' : 'text-slate-500'}">
+        <span>4.</span> Ready to Preview
+      </button>
+    `;
+  }
+
+  function renderSidebar() {
+    const activeProj = getProject();
+    const treeEl = document.getElementById('sidebar-project-tree');
+    treeEl.innerHTML = state.projects.map(p => {
+      const isAct = p.id === activeProj.id;
+      const fNames = Object.keys(p.files || {});
+      return `
+        <div class="space-y-0.5">
+          <button onclick="selectProject('${escHtml(p.id)}')"
+            class="w-full px-2.5 py-2 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition ${
+              isAct ? 'bg-[#172136] text-white border border-slate-700/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+            }">
+            <span class="flex items-center gap-2 truncate">
+              <i data-lucide="folder" class="w-3.5 h-3.5 ${isAct ? 'text-amber-400' : 'text-slate-500'} shrink-0"></i>
+              <span class="truncate">${escHtml(p.name)}</span>
+            </span>
+            ${isAct ? '<span class="text-[9px] text-emerald-400 shrink-0">Active</span>' : ''}
+          </button>
+          ${isAct && fNames.length ? `
+            <div class="pl-5 pr-1 py-1 space-y-0.5">
+              ${fNames.map(fn => `
+                <button onclick="openFileFromSidebar('${escHtml(fn)}')"
+                  class="w-full px-2 py-1.5 rounded-md text-left text-xs flex items-center gap-2 transition ${
+                    currentTab === 'code' && activeFile === fn ? 'bg-blue-600/20 text-blue-300' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
+                  }">
+                  <i data-lucide="${fileIconName(fn)}" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i>
+                  <span class="font-mono text-[11px] truncate">${escHtml(fn)}</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+    const histEl = document.getElementById('sidebar-history-list');
+    if (!activeProj.history.length) {
+      histEl.innerHTML = '<p class="text-[11px] text-slate-500 px-2 py-1">No rollbacks yet.</p>';
+    } else {
+      histEl.innerHTML = activeProj.history.map((h, i) => `
+        <div class="p-2 rounded-lg bg-[#111726] border border-slate-800 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[11px] text-slate-200 truncate">${escHtml(h.label)}</div>
+            <div class="text-[9px] text-slate-500">${escHtml(h.time)}</div>
+          </div>
+          <button onclick="rollbackVersion(${i})" class="text-[10px] px-2 py-1 rounded bg-slate-800 hover:bg-blue-600 text-slate-200 shrink-0">Undo</button>
+        </div>
+      `).join('');
+    }
+  }
+
+  function renderBlueprintCard(plan) {
+    return `
+      <div class="max-w-2xl rounded-2xl glass-card border-blue-500/40 p-4 sm:p-5 space-y-4 shadow-2xl vcontrol-glow">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                Blueprint Plan · Review
+              </span>
+            </div>
+            <h3 class="text-sm sm:text-base font-bold text-white mt-2">${escHtml(plan.title)}</h3>
+            <p class="text-xs text-slate-300 mt-0.5">${escHtml(plan.summary)}</p>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Planned Features</span>
+            <button onclick="addPlanFeature()" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold">+ Add Feature</button>
+          </div>
+          <div class="space-y-1.5">
+            ${plan.features.map((f, i) => `
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#0B0F19]/80 border border-slate-800 hover:border-slate-700 cursor-pointer text-xs text-slate-200 transition">
+                <input type="checkbox" ${f.checked ? 'checked' : ''} onchange="togglePlanFeature(${i})" class="mt-0.5 accent-emerald-500" />
+                <span class="${f.checked ? '' : 'line-through text-slate-500'}">${escHtml(f.text)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Multi-File Structure</span>
+            <button onclick="addPlanFile()" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold">+ Add File</button>
+          </div>
+          <div class="space-y-1.5">
+            ${plan.files.map((f, i) => `
+              <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0B0F19]/80 border border-slate-800 hover:border-slate-700 cursor-pointer text-xs transition">
+                <div class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox" ${f.checked ? 'checked' : ''} onchange="togglePlanFile(${i})" class="accent-emerald-500" />
+                  <span class="font-mono text-emerald-400 font-semibold">${escHtml(f.name)}</span>
+                </div>
+                <span class="text-[11px] text-slate-400 truncate">${escHtml(f.desc)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button onclick="approveAndBuildPlan()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 shadow-lg transition">
+            <i data-lucide="rocket" class="w-4 h-4"></i>
+            Approve &amp; Build App
+          </button>
+          <button onclick="cancelPlan()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 border border-slate-700 transition">
+            Cancel
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderBuildSuccessCard(m) {
+    return `
+      <div class="flex items-start gap-3 max-w-2xl">
+        <div class="w-8 h-8 rounded-full bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+          <i data-lucide="bot" class="w-4 h-4"></i>
+        </div>
+        <div class="flex-1 rounded-2xl glass-card p-4 sm:p-5 space-y-4 shadow-xl">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>App Blueprint &amp; Build Success</span>
+            <span>${escHtml(m.time || '')}</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 pb-3 border-b border-slate-800/80">
+            <div class="flex flex-col leading-none shrink-0">
+              <svg viewBox="0 0 185 28" class="h-4 w-auto" aria-label="V-CONTROL">
+                <polygon points="2,6 8,6 16,21 13,26" fill="#FFFFFF"/>
+                <polygon points="13,26 18,26 29,2 22,2" fill="#F59E0B"/>
+                <rect x="30" y="13" width="9" height="3" rx="1" fill="#10B981"/>
+                <text x="44" y="20" fill="#FFFFFF" font-family="Orbitron, sans-serif" font-weight="700" font-size="15" letter-spacing="2.5">CONTROL</text>
+              </svg>
+              <span class="text-[10px] font-bold text-slate-300 mt-1">App Builder</span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-bold text-white truncate">${escHtml(m.title)}</div>
+              <div class="flex flex-wrap items-center gap-2 mt-1">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-400">
+                  ● Generation Complete · ${m.fileCount} Files
+                </span>
+                <span class="text-[10px] text-slate-400">${escHtml(m.engine || '')}</span>
+              </div>
+            </div>
+          </div>
+
+          <ul class="space-y-2">
+            ${(m.features || []).map(f => `
+              <li class="flex items-start gap-2.5 text-xs text-slate-200">
+                <span class="w-4 h-4 rounded bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <i data-lucide="check" class="w-3 h-3"></i>
+                </span>
+                <span>${escHtml(f)}</span>
+              </li>
+            `).join('')}
+          </ul>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="switchTab('preview')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white flex items-center gap-1.5 shadow-md transition">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i> Launch Preview
+            </button>
+            <button onclick="switchTab('code')" class="px-3.5 py-2 rounded-xl bg-[#0B0F19] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
+              <i data-lucide="code-2" class="w-3.5 h-3.5"></i> Open Code Editor
+            </button>
+            <button onclick="exportZip()" class="px-3.5 py-2 rounded-xl bg-[#0B0F19] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export ZIP
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 
   function renderChat() {
     const proj = getProject();
     const feed = document.getElementById('chat-feed');
-    feed.innerHTML = proj.messages.map(m => `
-      <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
-        <div class="max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed ${
-          m.role === 'user'
-            ? 'bg-blue-600 text-white rounded-br-sm'
-            : 'bg-[#1E293B] border border-slate-700 text-slate-200 rounded-bl-sm'
-        }">${m.text.replace(/</g, '&lt;')}</div>
-      </div>
-    `).join('');
+    let html = '<div class="max-w-4xl mx-auto space-y-4">';
+
+    html += proj.messages.map(m => {
+      if (m.type === 'build_card') return renderBuildSuccessCard(m);
+      if (m.role === 'user') {
+        return `
+          <div class="flex justify-end items-start gap-2.5">
+            <div class="flex flex-col items-end max-w-[82%]">
+              <div class="px-4 py-2.5 rounded-2xl rounded-tr-sm bg-[#1E293B] border border-slate-700/80 text-xs sm:text-sm text-slate-100 leading-relaxed shadow">
+                ${escHtml(m.text)}
+              </div>
+              ${m.time ? `<span class="text-[10px] text-slate-500 mt-1 pr-1">${escHtml(m.time)}</span>` : ''}
+            </div>
+            <div class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 shrink-0 mt-0.5">
+              <i data-lucide="user" class="w-3.5 h-3.5"></i>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="flex justify-start items-start gap-2.5">
+          <div class="w-7 h-7 rounded-full bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0 mt-0.5">
+            <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+          </div>
+          <div class="max-w-[85%] px-4 py-3 rounded-2xl rounded-tl-sm glass-card text-xs sm:text-sm text-slate-200 leading-relaxed">
+            ${escHtml(m.text)}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    if (proj.pendingPlan) {
+      html += renderBlueprintCard(proj.pendingPlan);
+    }
+
+    html += '</div>';
+    feed.innerHTML = html;
     feed.scrollTop = feed.scrollHeight;
+    lucide.createIcons();
+  }
+
+  function updateHeaderAndBadges() {
+    const proj = getProject();
+    const fCount = Object.keys(proj.files).length;
+    const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.length > 5);
+
+    // Header Project Dropdown
+    const sel = document.getElementById('header-project-select');
+    if (sel) {
+      sel.innerHTML = state.projects.map(p =>
+        `<option value="${escHtml(p.id)}" ${p.id === proj.id ? 'selected' : ''} class="bg-[#111726] text-white">${escHtml(p.name)}</option>`
+      ).join('');
+    }
+
+    const modelName = state.settings.model || DEFAULT_MODELS[state.settings.provider] || 'gemini-4-hydrogen';
+    document.getElementById('header-model-meta').textContent = `local workspace · ${modelName}`;
+    document.getElementById('composer-model-label').textContent = modelName;
+
+    // Mode Badge
+    const badge = document.getElementById('mode-badge');
+    const badgeTxt = document.getElementById('mode-badge-text');
+    if (hasKey) {
+      badgeTxt.textContent = state.settings.provider.toUpperCase() + ' Live';
+      badge.className = 'text-[10px] sm:text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 flex items-center gap-1.5 hover:brightness-110 transition';
+    } else {
+      badgeTxt.textContent = 'Demo Mode';
+      badge.className = 'text-[10px] sm:text-[11px] font-semibold px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 flex items-center gap-1.5 hover:brightness-110 transition';
+    }
+
+    // Secondary Nav Pills
+    document.getElementById('preview-ready-pill').classList.toggle('hidden', fCount === 0);
+    document.getElementById('code-count-pill').textContent = `${fCount} file${fCount === 1 ? '' : 's'}`;
+    const auditPill = document.getElementById('audit-count-pill');
+    auditPill.textContent = String(state.auditLogs.length);
+    auditPill.classList.toggle('hidden', state.auditLogs.length === 0);
+
+    // Mobile Project Strip
+    document.getElementById('project-strip').innerHTML = state.projects.map(p => {
+      const cnt = Object.keys(p.files || {}).length;
+      return `
+        <button onclick="selectProject('${escHtml(p.id)}')" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${
+          p.id === proj.id
+            ? 'bg-blue-600 border-blue-500 text-white'
+            : 'bg-[#111726] border-slate-800 text-slate-400'
+        }">
+          <span>${escHtml(p.name)}</span>
+          ${cnt ? `<span class="text-[10px] opacity-75">(${cnt})</span>` : ''}
+        </button>
+      `;
+    }).join('');
   }
 
   function renderAll() {
-    const proj = getProject();
-    document.getElementById('active-project-name').textContent = proj.name;
-    document.getElementById('project-strip').innerHTML = state.projects.map(p => `
-      <button onclick="selectProject('${p.id}')" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold border ${
-        p.id === proj.id
-          ? 'bg-blue-600 border-blue-500 text-white'
-          : 'bg-slate-900 border-slate-700 text-slate-400'
-      }">${p.name}</button>
-    `).join('');
-    updateBadge();
+    updateHeaderAndBadges();
+    updatePlanToggleUI();
+    renderStepper();
+    renderSidebar();
     renderChat();
-    lucide.createIcons();
+    switchTab(currentTab);
   }
 
   // ================= BOOT =================
@@ -744,6 +1688,9 @@
   if (state.settings.pin) {
     document.getElementById('pin-overlay').classList.remove('hidden');
   }
+  const initProj = getProject();
+  if (initProj.pendingPlan) buildStage = 'plan_ready';
+  else if (Object.keys(initProj.files).length) buildStage = 'complete';
   renderAll();
 </script>
 </body>
