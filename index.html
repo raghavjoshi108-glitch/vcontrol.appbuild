@@ -80,7 +80,7 @@
           <span class="text-[7px] tracking-[0.36em] text-slate-400 uppercase pl-1 mt-0.5 hidden sm:block">CONNECT TO CONTROL</span>
         </div>
         <span class="px-2 py-0.5 rounded-md bg-blue-600 text-[10px] font-bold tracking-wider text-white uppercase shadow-sm">APPBUILD</span>
-        <span class="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-medium text-slate-400">v4.0</span>
+        <span class="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-medium text-slate-400">v4.2</span>
       </div>
 
       <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
@@ -227,6 +227,14 @@
                 class="flex-1 bg-transparent py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none min-w-0"
                 onkeydown="if(event.key==='Enter') handleSend()" />
 
+              <!-- Inline Gemini ThinkingLevel Speed Toggle -->
+              <button onclick="cycleThinkingLevel()" id="composer-speed-pill"
+                class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-[11px] font-semibold text-amber-300 hover:brightness-110 transition shrink-0"
+                title="Cycle Gemini Speed: Auto (Smart) / Fast (LOW) / Balanced (MEDIUM) / Deep (HIGH)">
+                <i data-lucide="zap" class="w-3 h-3"></i>
+                <span id="composer-speed-label">Fast</span>
+              </button>
+
               <!-- Inline Quick Model Pill -->
               <button onclick="switchTab('vault')" id="composer-model-pill"
                 class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0B0F19] border border-slate-800 text-[11px] text-slate-300 hover:border-slate-600 transition shrink-0"
@@ -363,6 +371,17 @@
                 class="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
             </div>
 
+            <div>
+              <label class="block text-[11px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">Gemini Thinking Speed (thinkingLevel)</label>
+              <select id="setting-thinking" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0F19] border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="AUTO">✨ Auto (Smart) — Picks Fast / Balanced / Deep automatically</option>
+                <option value="LOW">⚡ Fast (LOW) — Lowest latency, quickest builds</option>
+                <option value="MEDIUM">⚖️ Balanced (MEDIUM) — Recommended for complex UIs</option>
+                <option value="HIGH">🧠 Deep (HIGH) — Maximum reasoning depth (slower)</option>
+              </select>
+              <p class="text-[11px] text-slate-500 mt-1">Applies to Gemini 3 &amp; Gemini 4 models (e.g. gemini-4-hydrogen, gemini-3.8-flash). Ignored for other providers.</p>
+            </div>
+
             <div class="flex gap-2 pt-1">
               <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition">
                 Save Vault Settings
@@ -464,19 +483,31 @@
   let previewViewport = 'desktop';
   let isBusy = false;
   let buildStage = 'idle'; // 'idle' | 'planning' | 'plan_ready' | 'building' | 'complete'
+  let activeAbortController = null;
+  let streamTimerInterval = null;
+  let streamStartMs = 0;
+
+  const THINKING_META = {
+    AUTO:   { label: 'Auto',     badge: '✨ Auto (Smart)',    cls: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' },
+    LOW:    { label: 'Fast',     badge: '⚡ Fast (LOW)',      cls: 'bg-amber-500/15 border-amber-500/40 text-amber-300' },
+    MEDIUM: { label: 'Balanced', badge: '⚖️ Balanced (MED)',  cls: 'bg-blue-500/15 border-blue-500/40 text-blue-300' },
+    HIGH:   { label: 'Deep',     badge: '🧠 Deep (HIGH)',     cls: 'bg-purple-500/15 border-purple-500/40 text-purple-300' }
+  };
 
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (saved && Array.isArray(saved.projects)) {
         if (typeof saved.planFirst !== 'boolean') saved.planFirst = true;
+        if (!saved.settings) saved.settings = { provider: 'gemini', model: 'gemini-4-hydrogen', apiKey: '', pin: '', thinkingLevel: 'AUTO' };
+        if (!saved.settings.thinkingLevel) saved.settings.thinkingLevel = 'AUTO';
         return saved;
       }
     } catch {}
     const initialId = 'proj_' + Date.now();
     return {
       planFirst: true,
-      settings: { provider: 'gemini', model: 'gemini-4-hydrogen', apiKey: '', pin: '' },
+      settings: { provider: 'gemini', model: 'gemini-4-hydrogen', apiKey: '', pin: '', thinkingLevel: 'AUTO' },
       activeProjectId: initialId,
       auditLogs: [],
       projects: [{
@@ -677,44 +708,280 @@
     renderCodeTab();
   }
 
-  // ================= UNIFIED AI CALLER =================
-  async function callProviderRaw(systemPrompt, userPrompt) {
+  // ================= THINKING LEVEL & LIVE STREAMING ENGINE =================
+  function getThinkingLevel() {
+    const lvl = (state.settings.thinkingLevel || 'AUTO').toUpperCase();
+    return THINKING_META[lvl] ? lvl : 'AUTO';
+  }
+
+  function cycleThinkingLevel() {
+    const order = ['AUTO', 'LOW', 'MEDIUM', 'HIGH'];
+    const next = order[(order.indexOf(getThinkingLevel()) + 1) % order.length];
+    state.settings.thinkingLevel = next;
+    persist();
+    updateHeaderAndBadges();
+    toast(`Gemini Speed: ${THINKING_META[next].badge}`);
+  }
+
+  // Smart Auto Router: picks LOW / MEDIUM / HIGH per task so Gemini 4 doesn't stall on default HIGH
+  function resolveThinkingLevel(stage, promptText, ctx = {}) {
+    const selected = getThinkingLevel();
+    if (selected !== 'AUTO') {
+      return { level: selected, badge: THINKING_META[selected].badge, isAuto: false };
+    }
+
+    const text = String(promptText || '').toLowerCase();
+    const complexRx = /\b(bug|fix|error|broken|debug|refactor|optimize|algorithm|canvas|game|3d|webgl|chart|graph|dashboard|spreadsheet|auth|login|encrypt|database|sqlite|api|sync|drag|drop|animation|physics|multi-page|wizard)\b/i;
+
+    let picked = 'MEDIUM';
+    if (stage === 'plan') {
+      picked = (text.length > 260 || complexRx.test(text)) ? 'MEDIUM' : 'LOW';
+    } else {
+      const fileCount = ctx.fileCount || 0;
+      const isQuickEdit = Boolean(ctx.hasExistingFiles && !ctx.hasApprovedPlan && text.length <= 150 && !complexRx.test(text));
+      const isComplexBuild = Boolean(complexRx.test(text) || fileCount >= 4 || text.length > 300);
+
+      if (isComplexBuild) picked = 'HIGH';
+      else if (isQuickEdit) picked = 'LOW';
+      else picked = 'MEDIUM';
+    }
+
+    return {
+      level: picked,
+      badge: `✨ Auto → ${THINKING_META[picked].label}`,
+      isAuto: true
+    };
+  }
+
+  function cancelActiveStream() {
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+      toast('Generation stopped');
+    }
+  }
+
+  function mountStreamCard(stageLabel, badgeOverride) {
+    removeStreamCard();
+    const feed = document.getElementById('chat-feed');
+    const container = feed.firstElementChild || feed;
+    const lvl = getThinkingLevel();
+    const isGem = state.settings.provider === 'gemini';
+    const speedBadge = isGem
+      ? (badgeOverride || THINKING_META[lvl].badge)
+      : `${state.settings.provider.toUpperCase()} Stream`;
+
+    const card = document.createElement('div');
+    card.id = 'live-stream-card';
+    card.className = 'flex items-start gap-3 max-w-2xl';
+    card.innerHTML = `
+      <div class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+      </div>
+      <div class="flex-1 min-w-0 rounded-2xl glass-card border-emerald-500/35 p-4 space-y-2.5 shadow-xl">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-bold text-white">${escHtml(stageLabel)}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-amber-300 font-semibold">${escHtml(speedBadge)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="stream-stats" class="text-[10px] font-mono text-slate-400">0.0s · 0 chars</span>
+            <button onclick="cancelActiveStream()" class="px-2 py-0.5 rounded-md bg-red-500/15 hover:bg-red-500/30 border border-red-500/35 text-[10px] font-semibold text-red-300 transition">
+              Stop
+            </button>
+          </div>
+        </div>
+        <div id="stream-files-bar" class="hidden flex flex-wrap gap-1.5"></div>
+        <pre id="stream-code-box" class="max-h-44 overflow-y-auto p-3 rounded-xl bg-[#070B13] border border-slate-800/90 text-[11px] font-mono text-emerald-300/90 whitespace-pre-wrap break-all leading-relaxed">Connecting to ${escHtml(state.settings.model || 'AI')}...</pre>
+      </div>
+    `;
+    container.appendChild(card);
+    feed.scrollTop = feed.scrollHeight;
+
+    streamStartMs = Date.now();
+    clearInterval(streamTimerInterval);
+    streamTimerInterval = setInterval(() => {
+      const statsEl = document.getElementById('stream-stats');
+      if (statsEl) {
+        const secs = ((Date.now() - streamStartMs) / 1000).toFixed(1);
+        const chars = Number(statsEl.dataset.chars || '0');
+        statsEl.textContent = `${secs}s · ${chars.toLocaleString()} chars`;
+      }
+    }, 150);
+  }
+
+  function updateStreamCard(fullText) {
+    const box = document.getElementById('stream-code-box');
+    const statsEl = document.getElementById('stream-stats');
+    const filesBar = document.getElementById('stream-files-bar');
+    if (statsEl) {
+      statsEl.dataset.chars = String(fullText.length);
+      const secs = ((Date.now() - streamStartMs) / 1000).toFixed(1);
+      statsEl.textContent = `${secs}s · ${fullText.length.toLocaleString()} chars`;
+    }
+    if (filesBar) {
+      const detected = [];
+      const rx = /===FILE:\s*([^
+=]+?)===/g;
+      let m;
+      while ((m = rx.exec(fullText)) !== null) detected.push(m[1].trim());
+      if (detected.length) {
+        filesBar.classList.remove('hidden');
+        filesBar.innerHTML = detected.map((fn, idx) => {
+          const isLast = idx === detected.length - 1;
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono ${isLast ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">${isLast ? '●' : '✓'} ${escHtml(fn)}</span>`;
+        }).join('');
+      }
+    }
+    if (box) {
+      // Show latest 1800 characters for smooth 60fps scrolling on mobile
+      const preview = fullText.length > 1800 ? '...
+' + fullText.slice(-1800) : fullText;
+      box.textContent = preview || 'Waiting for first token...';
+      box.scrollTop = box.scrollHeight;
+    }
+    const feed = document.getElementById('chat-feed');
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  }
+
+  function removeStreamCard() {
+    clearInterval(streamTimerInterval);
+    const el = document.getElementById('live-stream-card');
+    if (el) el.remove();
+  }
+
+  async function callProviderStream(systemPrompt, userPrompt, opts = {}) {
     const { provider, model, apiKey } = state.settings;
-    if (provider === 'gemini') {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+    const onChunk = opts.onChunk || (() => {});
+    const rawLvl = (opts.thinkingLevel || getThinkingLevel()).toUpperCase();
+    const thinkingOverride = ['LOW', 'MEDIUM', 'HIGH'].includes(rawLvl) ? rawLvl : 'MEDIUM';
+
+    activeAbortController = new AbortController();
+    const signal = activeAbortController.signal;
+
+    try {
+      if (provider === 'gemini') {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+        const body = {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || 'Gemini API error');
-      return data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
-    } else {
-      const endpoints = {
-        openai: 'https://api.openai.com/v1/chat/completions',
-        openrouter: 'https://openrouter.ai/api/v1/chat/completions',
-        groq: 'https://api.groq.com/openai/v1/chat/completions',
-        deepseek: 'https://api.deepseek.com/v1/chat/completions',
-        mistral: 'https://api.mistral.ai/v1/chat/completions'
-      };
-      const res = await fetch(endpoints[provider], {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-          ]
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || provider + ' API error');
-      return data.choices?.[0]?.message?.content || '';
+        };
+        // Apply thinkingLevel for Gemini 3 & Gemini 4 models (LOW / MEDIUM / HIGH)
+        if (/gemini-(3|4)/i.test(model)) {
+          body.generationConfig = {
+            thinkingConfig: { thinkingLevel: thinkingOverride }
+          };
+        }
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error?.message || `Gemini API error (${res.status})`);
+        }
+
+        if (!res.body) {
+          const data = await res.json();
+          const full = data.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('') || '';
+          onChunk(full);
+          return full;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fullText = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split(/?
+/);
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const payload = trimmed.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(payload);
+              const parts = parsed.candidates?.[0]?.content?.parts || [];
+              const delta = parts.filter(p => !p.thought).map(p => p.text || '').join('');
+              if (delta) {
+                fullText += delta;
+                onChunk(fullText);
+              }
+            } catch {}
+          }
+        }
+        return fullText;
+      } else {
+        const endpoints = {
+          openai: 'https://api.openai.com/v1/chat/completions',
+          openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+          groq: 'https://api.groq.com/openai/v1/chat/completions',
+          deepseek: 'https://api.deepseek.com/v1/chat/completions',
+          mistral: 'https://api.mistral.ai/v1/chat/completions'
+        };
+        const res = await fetch(endpoints[provider], {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+          body: JSON.stringify({
+            model,
+            stream: true,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt }
+            ]
+          }),
+          signal
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error?.message || `${provider} API error (${res.status})`);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fullText = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split(/?
+/);
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const payload = trimmed.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(payload);
+              const delta = parsed.choices?.[0]?.delta?.content || '';
+              if (delta) {
+                fullText += delta;
+                onChunk(fullText);
+              }
+            } catch {}
+          }
+        }
+        return fullText;
+      }
+    } finally {
+      activeAbortController = null;
     }
   }
 
@@ -822,7 +1089,13 @@ Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly 
           ? `Existing project files: ${existingNames.join(', ')}.\nUser request: ${promptText}`
           : `New app idea: ${promptText}`;
 
-        const raw = await callProviderRaw(systemPrompt, userMsg);
+        const resolved = resolveThinkingLevel('plan', promptText);
+        mountStreamCard('Streaming Blueprint Plan...', resolved.badge);
+        const raw = await callProviderStream(systemPrompt, userMsg, {
+          thinkingLevel: resolved.level,
+          onChunk: (txt) => updateStreamCard(txt)
+        });
+        removeStreamCard();
         const jsonMatch = raw.match(/\{[\s\S]*\}/);
         const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
 
@@ -852,8 +1125,10 @@ Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly 
       renderAll();
       toast('Blueprint Plan ready! Review & approve.');
     } catch (err) {
+      removeStreamCard();
       buildStage = Object.keys(proj.files).length ? 'complete' : 'idle';
-      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Plan Error: ' + (err.message || err) });
+      const msg = err.name === 'AbortError' ? 'Blueprint planning stopped by user.' : ('Plan Error: ' + (err.message || err));
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: msg });
       persist();
       renderAll();
     } finally {
@@ -994,7 +1269,20 @@ ${selectedFeatures}
 
 Required Files to Generate: ${targetFiles}${existingContext}`;
 
-        const raw = await callProviderRaw(systemPrompt, userMsg);
+        const plannedCount = approvedPlan
+          ? approvedPlan.files.filter(f => f.checked).length
+          : existingFileNames.length;
+        const resolved = resolveThinkingLevel('build', promptText, {
+          hasExistingFiles: existingFileNames.length > 0,
+          hasApprovedPlan: Boolean(approvedPlan),
+          fileCount: plannedCount
+        });
+        mountStreamCard('Streaming Multi-File Code...', resolved.badge);
+        const raw = await callProviderStream(systemPrompt, userMsg, {
+          thinkingLevel: resolved.level,
+          onChunk: (txt) => updateStreamCard(txt)
+        });
+        removeStreamCard();
         generatedFiles = parseMultiFileOutput(raw);
       }
 
@@ -1040,8 +1328,10 @@ Required Files to Generate: ${targetFiles}${existingContext}`;
       renderAll();
       toast('Build complete! Ready to preview.');
     } catch (err) {
+      removeStreamCard();
       buildStage = Object.keys(proj.files).length ? 'complete' : 'idle';
-      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Build Error: ' + (err.message || err) });
+      const msg = err.name === 'AbortError' ? 'Code generation stopped by user.' : ('Build Error: ' + (err.message || err));
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: msg });
       persist();
       renderAll();
     } finally {
@@ -1297,6 +1587,8 @@ render();`
     document.getElementById('setting-model').value = state.settings.model || DEFAULT_MODELS.gemini;
     document.getElementById('setting-apikey').value = state.settings.apiKey || '';
     document.getElementById('setting-pin').value = state.settings.pin || '';
+    const thinkEl = document.getElementById('setting-thinking');
+    if (thinkEl) thinkEl.value = getThinkingLevel();
   }
 
   function renderAuditTab() {
@@ -1322,6 +1614,8 @@ render();`
     state.settings.provider = document.getElementById('setting-provider').value;
     state.settings.model = document.getElementById('setting-model').value.trim();
     state.settings.apiKey = document.getElementById('setting-apikey').value.trim();
+    const thinkEl = document.getElementById('setting-thinking');
+    if (thinkEl) state.settings.thinkingLevel = thinkEl.value || 'AUTO';
     persist();
     renderAll();
     toast('Vault settings saved on device!');
@@ -1635,8 +1929,20 @@ render();`
     }
 
     const modelName = state.settings.model || DEFAULT_MODELS[state.settings.provider] || 'gemini-4-hydrogen';
-    document.getElementById('header-model-meta').textContent = `local workspace · ${modelName}`;
+    const lvl = getThinkingLevel();
+    const isGem = (state.settings.provider || 'gemini') === 'gemini';
+    document.getElementById('header-model-meta').textContent = isGem
+      ? `local workspace · ${modelName} · ${THINKING_META[lvl].label}`
+      : `local workspace · ${modelName}`;
     document.getElementById('composer-model-label').textContent = modelName;
+
+    const speedPill = document.getElementById('composer-speed-pill');
+    const speedLbl = document.getElementById('composer-speed-label');
+    if (speedPill && speedLbl) {
+      speedPill.classList.toggle('hidden', !isGem);
+      speedPill.className = `flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold hover:brightness-110 transition shrink-0 ${THINKING_META[lvl].cls}` + (isGem ? '' : ' hidden');
+      speedLbl.textContent = THINKING_META[lvl].label;
+    }
 
     // Mode Badge
     const badge = document.getElementById('mode-badge');

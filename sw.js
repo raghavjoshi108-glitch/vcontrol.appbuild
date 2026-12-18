@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vcontrol-appbuild-v4';
+const CACHE_NAME = 'vcontrol-appbuild-v4.2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
