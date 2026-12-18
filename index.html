@@ -80,7 +80,7 @@
           <span class="text-[7px] tracking-[0.36em] text-slate-400 uppercase pl-1 mt-0.5 hidden sm:block">CONNECT TO CONTROL</span>
         </div>
         <span class="px-2 py-0.5 rounded-md bg-blue-600 text-[10px] font-bold tracking-wider text-white uppercase shadow-sm">APPBUILD</span>
-        <span class="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-medium text-slate-400">v4.3</span>
+        <span class="hidden lg:inline-block px-1.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-medium text-slate-400">v4.3.1</span>
       </div>
 
       <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
@@ -742,6 +742,52 @@
     renderAll();
     if (currentTab === 'preview') refreshPreview();
     if (currentTab === 'code') renderCodeTab();
+  }
+
+  function renameProject(id) {
+    const proj = state.projects.find(p => p.id === id);
+    if (!proj) return;
+    const nextName = prompt('Rename app folder:', proj.name);
+    if (!nextName || !nextName.trim()) return;
+    proj.name = nextName.trim();
+    persist();
+    renderAll();
+    toast('Renamed folder to "' + proj.name + '"');
+  }
+
+  function deleteProject(id) {
+    const proj = state.projects.find(p => p.id === id);
+    if (!proj) return;
+    if (!confirm(`Delete app folder "${proj.name}" and all its files? This cannot be undone.`)) return;
+
+    state.projects = state.projects.filter(p => p.id !== id);
+    if (state.projects.length === 0) {
+      const freshId = 'proj_' + Date.now();
+      state.projects.push({
+        id: freshId,
+        name: 'My First App',
+        files: {},
+        history: [],
+        pendingPlan: null,
+        messages: [{
+          role: 'assistant',
+          time: nowTime(),
+          text: 'Created a fresh "My First App" folder. Describe what you want to build!'
+        }]
+      });
+      state.activeProjectId = freshId;
+    } else if (state.activeProjectId === id) {
+      state.activeProjectId = state.projects[0].id;
+    }
+
+    const active = getProject();
+    activeFile = Object.keys(active.files)[0] || 'index.html';
+    buildStage = active.pendingPlan ? 'plan_ready' : (Object.keys(active.files).length ? 'complete' : 'idle');
+    persist();
+    renderAll();
+    if (currentTab === 'preview') refreshPreview();
+    if (currentTab === 'code') renderCodeTab();
+    toast('Deleted folder "' + proj.name + '"');
   }
 
   function openFileFromSidebar(filename) {
@@ -1941,16 +1987,26 @@ render();`
       const fNames = Object.keys(p.files || {});
       return `
         <div class="space-y-0.5">
-          <button onclick="selectProject('${escHtml(p.id)}')"
-            class="w-full px-2.5 py-2 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition ${
-              isAct ? 'bg-[#172136] text-white border border-slate-700/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
-            }">
-            <span class="flex items-center gap-2 truncate">
-              <i data-lucide="folder" class="w-3.5 h-3.5 ${isAct ? 'text-amber-400' : 'text-slate-500'} shrink-0"></i>
-              <span class="truncate">${escHtml(p.name)}</span>
-            </span>
-            ${isAct ? '<span class="text-[9px] text-emerald-400 shrink-0">Active</span>' : ''}
-          </button>
+          <div class="group flex items-center gap-1">
+            <button onclick="selectProject('${escHtml(p.id)}')"
+              class="flex-1 min-w-0 px-2.5 py-2 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition ${
+                isAct ? 'bg-[#172136] text-white border border-slate-700/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+              }">
+              <span class="flex items-center gap-2 truncate">
+                <i data-lucide="folder" class="w-3.5 h-3.5 ${isAct ? 'text-amber-400' : 'text-slate-500'} shrink-0"></i>
+                <span class="truncate">${escHtml(p.name)}</span>
+              </span>
+              ${isAct ? '<span class="text-[9px] text-emerald-400 shrink-0">Active</span>' : ''}
+            </button>
+            <button onclick="renameProject('${escHtml(p.id)}')" title="Rename folder"
+              class="p-1.5 rounded-md text-slate-500 hover:text-amber-300 hover:bg-amber-500/10 opacity-75 group-hover:opacity-100 transition shrink-0">
+              <i data-lucide="pencil" class="w-3 h-3"></i>
+            </button>
+            <button onclick="deleteProject('${escHtml(p.id)}')" title="Delete folder"
+              class="p-1.5 rounded-md text-slate-500 hover:text-red-400 hover:bg-red-500/10 opacity-75 group-hover:opacity-100 transition shrink-0">
+              <i data-lucide="trash-2" class="w-3 h-3"></i>
+            </button>
+          </div>
           ${isAct && fNames.length ? `
             <div class="pl-5 pr-1 py-1 space-y-0.5">
               ${fNames.map(fn => `
@@ -2212,14 +2268,17 @@ render();`
     document.getElementById('project-strip').innerHTML = state.projects.map(p => {
       const cnt = Object.keys(p.files || {}).length;
       return `
-        <button onclick="selectProject('${escHtml(p.id)}')" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${
+        <div class="shrink-0 inline-flex items-center rounded-full border ${
           p.id === proj.id
             ? 'bg-blue-600 border-blue-500 text-white'
             : 'bg-[#111726] border-slate-800 text-slate-400'
         }">
-          <span>${escHtml(p.name)}</span>
-          ${cnt ? `<span class="text-[10px] opacity-75">(${cnt})</span>` : ''}
-        </button>
+          <button onclick="selectProject('${escHtml(p.id)}')" class="px-3 py-1 text-xs font-semibold flex items-center gap-1.5">
+            <span>${escHtml(p.name)}</span>
+            ${cnt ? `<span class="text-[10px] opacity-75">(${cnt})</span>` : ''}
+          </button>
+          <button onclick="deleteProject('${escHtml(p.id)}')" title="Delete ${escHtml(p.name)}" class="pr-2.5 pl-0.5 py-1 text-[11px] opacity-80 hover:opacity-100">×</button>
+        </div>
       `;
     }).join('');
   }
