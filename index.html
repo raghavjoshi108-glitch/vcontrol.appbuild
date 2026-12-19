@@ -571,6 +571,126 @@
               </div>
             </div>
           </div>
+
+          <!-- Launch Integrations: GoDaddy DNS & Supabase -->
+          <div id="vault-launch-section" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- GoDaddy DNS Card -->
+            <div class="ux-card rounded-lg p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-semibold ux-text flex items-center gap-1.5">
+                    <i data-lucide="globe" class="w-4 h-4 text-blue-500"></i> GoDaddy DNS (CNAME &amp; TXT)
+                  </h2>
+                  <p class="text-[11px] ux-text-sec mt-0.5">Uses GoDaddy Domains API v3 Personal Access Token (PAT).</p>
+                </div>
+                <span id="godaddy-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-medium ux-elevated ux-text-muted">Not Connected</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">Root Domain</label>
+                  <input id="setting-godaddy-domain" type="text" placeholder="e.g. vcontrol.in"
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">GoDaddy PAT (Bearer Token)</label>
+                  <input id="setting-godaddy-pat" type="password" placeholder="Paste GoDaddy PAT"
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-medium ux-text-sec mb-1">Optional CORS Proxy URL (for direct browser calls)</label>
+                <input id="setting-godaddy-proxy" type="url" placeholder="https://your-worker.workers.dev/?url= (optional)"
+                  class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button onclick="saveGoDaddySettings()" class="px-3.5 py-1.5 rounded-md ux-btn-primary text-xs font-semibold">Save GoDaddy</button>
+                <button onclick="clearGoDaddySettings()" class="px-3 py-1.5 rounded-md border text-xs font-medium"
+                  style="border-color: rgba(239,68,68,0.35); color: var(--status-danger);">Clear</button>
+              </div>
+
+              <div class="pt-3 border-t ux-border space-y-3">
+                <div class="text-[11px] font-semibold uppercase tracking-wider ux-text-muted">Create DNS Record</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[10px] ux-text-sec mb-1">Type</label>
+                    <select id="dns-record-type" class="w-full px-2.5 py-2 rounded-md ux-input text-xs">
+                      <option value="CNAME">CNAME</option>
+                      <option value="TXT">TXT</option>
+                    </select>
+                  </div>
+                  <div class="col-span-2">
+                    <label class="block text-[10px] ux-text-sec mb-1">Host / Subdomain Name</label>
+                    <input id="dns-record-name" type="text" placeholder="e.g. bhrigu or _verify"
+                      class="w-full px-2.5 py-2 rounded-md ux-input text-xs font-mono-code" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="col-span-2">
+                    <label class="block text-[10px] ux-text-sec mb-1">Value / Target</label>
+                    <input id="dns-record-data" type="text" placeholder="e.g. username.github.io"
+                      class="w-full px-2.5 py-2 rounded-md ux-input text-xs font-mono-code" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] ux-text-sec mb-1">TTL (sec)</label>
+                    <input id="dns-record-ttl" type="number" min="600" max="86400" value="600"
+                      class="w-full px-2.5 py-2 rounded-md ux-input text-xs font-mono-code" />
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="createGoDaddyRecord()" id="dns-create-btn" class="px-3.5 py-1.5 rounded-md ux-btn-primary text-xs font-semibold flex items-center gap-1.5">
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Create DNS Record
+                  </button>
+                  <button onclick="copyGoDaddyCurl()" class="px-3 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5"></i> Copy curl
+                  </button>
+                </div>
+                <div id="godaddy-result-msg" class="hidden text-[11px] p-2.5 rounded-md ux-elevated border ux-border"></div>
+              </div>
+            </div>
+
+            <!-- Supabase Account Card -->
+            <div class="ux-card rounded-lg p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-semibold ux-text flex items-center gap-1.5">
+                    <i data-lucide="database" class="w-4 h-4 text-emerald-500"></i> Supabase Backend
+                  </h2>
+                  <p class="text-[11px] ux-text-sec mt-0.5">Connect Project URL &amp; Publishable Key (never use secret key in browser).</p>
+                </div>
+                <span id="supabase-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-medium ux-elevated ux-text-muted">Not Connected</span>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-medium ux-text-sec mb-1">Supabase Project URL</label>
+                <input id="setting-supabase-url" type="url" placeholder="https://your-project.supabase.co"
+                  class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-medium ux-text-sec mb-1">Publishable / Anon Key</label>
+                <input id="setting-supabase-key" type="password" placeholder="sb_publishable_... or anon key"
+                  class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+              </div>
+
+              <label class="flex items-center gap-2.5 p-2.5 rounded-md ux-elevated border ux-border cursor-pointer text-xs ux-text">
+                <input id="setting-supabase-inject" type="checkbox" class="accent-blue-600" />
+                <span>Auto-inject <span class="font-mono-code">supabase-config.js</span> into generated apps &amp; ZIP exports</span>
+              </label>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="saveSupabaseSettings()" class="px-3.5 py-1.5 rounded-md ux-btn-primary text-xs font-semibold">Save Supabase</button>
+                <button onclick="testSupabaseConnection()" id="supabase-test-btn" class="px-3 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
+                  <i data-lucide="activity" class="w-3.5 h-3.5"></i> Test Connection
+                </button>
+                <button onclick="clearSupabaseSettings()" class="px-3 py-1.5 rounded-md border text-xs font-medium"
+                  style="border-color: rgba(239,68,68,0.35); color: var(--status-danger);">Clear</button>
+              </div>
+              <div id="supabase-result-msg" class="hidden text-[11px] p-2.5 rounded-md ux-elevated border ux-border"></div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -678,6 +798,7 @@
   let speechRecognition = null;
   let isListening = false;
   let voiceBaseText = '';
+  let lastFailedAction = null;
 
   const THINKING_META = {
     AUTO:   { label: 'Auto',     icon: 'sparkles', badge: 'Auto (Smart)',    cls: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' },
@@ -1449,6 +1570,55 @@
     }
   }
 
+  // ================= CONVERSATION MEMORY & RETRY HELPERS =================
+  function getThreadPromptText(proj, latestPrompt) {
+    const userMsgs = (proj.messages || [])
+      .filter(m => m.role === 'user')
+      .map(m => m.rawText || m.text || '')
+      .filter(Boolean);
+    if (latestPrompt && !userMsgs.includes(latestPrompt)) userMsgs.push(latestPrompt);
+    return userMsgs.join(' ');
+  }
+
+  function buildConversationContext(proj) {
+    const historyLines = [];
+    const msgs = (proj.messages || []).slice(-14);
+    for (const m of msgs) {
+      if (m.role === 'user') {
+        historyLines.push(`USER: ${m.rawText || m.text || ''}`);
+      } else if (m.type === 'build_card') {
+        historyLines.push(`ASSISTANT (Built "${m.title}" with ${m.fileCount} files): ${(m.features || []).join('; ')}`);
+      } else if (m.role === 'assistant' && m.type !== 'error_card') {
+        const txt = String(m.text || '').trim();
+        if (txt && !txt.startsWith('Welcome to V-CONTROL') && !txt.startsWith('Created "') && !txt.startsWith('Created a fresh')) {
+          historyLines.push(`ASSISTANT: ${txt.slice(0, 300)}`);
+        }
+      }
+    }
+    return historyLines.join('\n');
+  }
+
+  async function retryLastAction(errorMsgIdx) {
+    if (isBusy) return;
+    const proj = getProject();
+    const errMsg = typeof errorMsgIdx === 'number' ? proj.messages[errorMsgIdx] : null;
+    const action = (errMsg && errMsg.retryPayload) || lastFailedAction;
+    if (!action) {
+      toast('Nothing to retry — please send your prompt again', 'info');
+      return;
+    }
+    if (typeof errorMsgIdx === 'number' && proj.messages[errorMsgIdx]?.type === 'error_card') {
+      proj.messages.splice(errorMsgIdx, 1);
+      persist();
+      renderChat();
+    }
+    if (action.type === 'plan') {
+      await generateBlueprintPlan(action.promptText, action.redactionsCount || 0);
+    } else {
+      await executeMultiFileBuild(action.promptText, action.approvedPlan || null, action.redactionsCount || 0);
+    }
+  }
+
   async function generateBlueprintPlan(promptText, redactionsCount) {
     const proj = getProject();
     buildStage = 'planning';
@@ -1479,9 +1649,22 @@
           ]
         };
       } else {
-        const systemPrompt = `You are a senior mobile app architect. Given the user's app idea, output ONLY a valid JSON object (no markdown fences, no extra text) with this exact schema:
+        const convoContext = buildConversationContext(proj);
+        const existingPlanNote = proj.pendingPlan
+          ? `\n\nACTIVE BLUEPRINT TO REFINE (preserve its core domain/subject and merge the user's new request into it):\n${JSON.stringify({
+              title: proj.pendingPlan.title,
+              domain: proj.pendingPlan.domain || '',
+              summary: proj.pendingPlan.summary,
+              features: (proj.pendingPlan.features || []).map(f => f.text),
+              files: (proj.pendingPlan.files || []).map(f => ({ name: f.name, desc: f.desc }))
+            })}`
+          : '';
+
+        const systemPrompt = `You are a senior product architect. Read the ENTIRE conversation thread and project name carefully so you never lose the user's domain or subject on follow-up messages. Output ONLY a valid JSON object (no markdown fences, no extra text) with this exact schema:
 {
-  "title": "Short App Name",
+  "title": "Short App Name matching the user's requested domain",
+  "domain": "Specific domain/subject understood from the full conversation (e.g. Vedic Astrology - Bhrigu Saral Paddhati)",
+  "understanding": "1-2 plain-English sentences confirming exactly what you understood from all user messages so the user can verify alignment before coding.",
   "summary": "1-sentence plain-English description",
   "features": ["Feature 1", "Feature 2", "Feature 3", "Feature 4"],
   "files": [
@@ -1492,11 +1675,17 @@
 }
 Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly in a browser without a bundler.`;
 
-        const userMsg = existingNames.length
-          ? `Existing project files: ${existingNames.join(', ')}.\nUser request: ${promptText}`
-          : `New app idea: ${promptText}`;
+        const userMsg = `Project Name: ${proj.name}
+Existing project files: ${existingNames.length ? existingNames.join(', ') : 'None yet'}
 
-        const resolved = resolveThinkingLevel('plan', promptText);
+FULL CONVERSATION HISTORY (treat all user messages together as cumulative requirements):
+${convoContext || ('USER: ' + promptText)}
+
+LATEST USER MESSAGE:
+${promptText}${existingPlanNote}`;
+
+        const fullThreadText = getThreadPromptText(proj, promptText);
+        const resolved = resolveThinkingLevel('plan', fullThreadText);
         const modelPlan = resolveRequestModel(resolved.tier);
         const { raw } = await callWithAutoModelRetry({
           stageLabel: 'Streaming Blueprint Plan...',
@@ -1513,8 +1702,10 @@ Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly 
         const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
 
         plan = {
-          prompt: promptText,
+          prompt: fullThreadText || promptText,
           title: parsed.title || proj.name,
+          domain: parsed.domain || '',
+          understanding: parsed.understanding || parsed.summary || '',
           summary: parsed.summary || promptText,
           features: (Array.isArray(parsed.features) ? parsed.features : ['Core interactive UI', 'Local data persistence']).map(f => ({
             text: typeof f === 'string' ? f : (f.text || String(f)),
@@ -1532,6 +1723,7 @@ Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly 
         };
       }
 
+      lastFailedAction = null;
       proj.pendingPlan = plan;
       buildStage = 'plan_ready';
       persist();
@@ -1540,8 +1732,11 @@ Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly 
     } catch (err) {
       removeStreamCard();
       buildStage = Object.keys(proj.files).length ? 'complete' : 'idle';
-      const msg = err.name === 'AbortError' ? 'Blueprint planning stopped by user.' : ('Plan Error: ' + (err.message || err));
-      proj.messages.push({ role: 'assistant', time: nowTime(), text: msg });
+      const isAbort = err.name === 'AbortError';
+      const msg = isAbort ? 'Blueprint planning stopped by user.' : ('Plan Error: ' + (err.message || err));
+      const retryPayload = { type: 'plan', promptText, redactionsCount };
+      lastFailedAction = retryPayload;
+      proj.messages.push({ role: 'assistant', type: 'error_card', time: nowTime(), text: msg, retryPayload });
       persist();
       renderAll();
     } finally {
@@ -1676,17 +1871,28 @@ CRITICAL OUTPUT FORMAT: Output EVERY file wrapped strictly in these exact marker
             existingFileNames.map(n => `===FILE: ${n}===\n${proj.files[n]}\n===END_FILE===`).join('\n\n');
         }
 
+        const convoContext = buildConversationContext(proj);
+        const fullThreadText = getThreadPromptText(proj, promptText);
+        const sbReady = Boolean(state.settings.supabaseInject && state.settings.supabaseUrl && state.settings.supabaseKey);
+        const supabaseHint = sbReady
+          ? '\n\nSUPABASE INTEGRATION ENABLED: A file `supabase-config.js` is auto-injected exposing `window.VCONTROL_SUPABASE = { url, key }`. Include `<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>` and initialize `window.supabase.createClient(window.VCONTROL_SUPABASE.url, window.VCONTROL_SUPABASE.key)` if backend persistence or auth is helpful, with graceful localStorage fallback.'
+          : '';
+
         const userMsg = `App Name: ${approvedPlan ? approvedPlan.title : proj.name}
-User Request: ${promptText}
+${approvedPlan && approvedPlan.domain ? 'App Domain: ' + approvedPlan.domain + '\n' : ''}
+FULL CONVERSATION HISTORY (honor ALL prior requirements & subject matter — never switch domains):
+${convoContext || ('USER: ' + promptText)}
+
+Latest User Request: ${promptText}
 Approved Features:
 ${selectedFeatures}
 
-Required Files to Generate: ${targetFiles}${existingContext}`;
+Required Files to Generate: ${targetFiles}${supabaseHint}${existingContext}`;
 
         const plannedCount = approvedPlan
           ? approvedPlan.files.filter(f => f.checked).length
           : existingFileNames.length;
-        const resolved = resolveThinkingLevel('build', promptText, {
+        const resolved = resolveThinkingLevel('build', fullThreadText, {
           hasExistingFiles: existingFileNames.length > 0,
           hasApprovedPlan: Boolean(approvedPlan),
           fileCount: plannedCount
@@ -1743,6 +1949,7 @@ Required Files to Generate: ${targetFiles}${existingContext}`;
         features: featureList
       });
 
+      lastFailedAction = null;
       buildStage = 'complete';
       state.planFirst = false;
       persist();
@@ -1752,7 +1959,9 @@ Required Files to Generate: ${targetFiles}${existingContext}`;
       removeStreamCard();
       buildStage = Object.keys(proj.files).length ? 'complete' : 'idle';
       const msg = err.name === 'AbortError' ? 'Code generation stopped by user.' : ('Build Error: ' + (err.message || err));
-      proj.messages.push({ role: 'assistant', time: nowTime(), text: msg });
+      const retryPayload = { type: 'build', promptText, approvedPlan, redactionsCount };
+      lastFailedAction = retryPayload;
+      proj.messages.push({ role: 'assistant', type: 'error_card', time: nowTime(), text: msg, retryPayload });
       persist();
       renderAll();
     } finally {
@@ -1864,6 +2073,11 @@ render();`
       .map(k => `<script>\n// ${k}\n${files[k]}\n<\/script>`)
       .join('\n');
 
+    const sbScript = buildSupabaseConfigScript();
+    if (sbScript) {
+      const sbTag = `<script>\n${sbScript}\n<\/script>`;
+      html = html.includes('</head>') ? html.replace('</head>', sbTag + '\n</head>') : sbTag + '\n' + html;
+    }
     if (extraCss) html = html.includes('</head>') ? html.replace('</head>', extraCss + '\n</head>') : extraCss + '\n' + html;
     if (extraJs) html = html.includes('</body>') ? html.replace('</body>', extraJs + '\n</body>') : html + '\n' + extraJs;
     return html;
@@ -1942,6 +2156,10 @@ render();`
     const folderSlug = proj.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vcontrol-app';
     for (const n of names) {
       zip.file(`${folderSlug}/${n}`, proj.files[n]);
+    }
+    const sbConfig = buildSupabaseConfigScript();
+    if (sbConfig && !proj.files['supabase-config.js']) {
+      zip.file(`${folderSlug}/supabase-config.js`, sbConfig);
     }
     const blob = await zip.generateAsync({ type: 'blob' });
     const a = document.createElement('a');
@@ -2292,6 +2510,199 @@ render();`
           </td>
         </tr>`;
     }).join('');
+    renderLaunchIntegrations();
+  }
+
+  // ================= GODADDY DNS & SUPABASE INTEGRATIONS =================
+  function buildSupabaseConfigScript() {
+    if (!state.settings.supabaseInject || !state.settings.supabaseUrl || !state.settings.supabaseKey) return '';
+    return `// Auto-injected by V-CONTROL AppBuild (Publishable/Anon key only)
+window.VCONTROL_SUPABASE = {
+  url: ${JSON.stringify(state.settings.supabaseUrl)},
+  key: ${JSON.stringify(state.settings.supabaseKey)}
+};`;
+  }
+
+  function renderLaunchIntegrations() {
+    const gdDomain = document.getElementById('setting-godaddy-domain');
+    const gdPat = document.getElementById('setting-godaddy-pat');
+    const gdProxy = document.getElementById('setting-godaddy-proxy');
+    const gdBadge = document.getElementById('godaddy-status-badge');
+    if (gdDomain) gdDomain.value = state.settings.godaddyDomain || '';
+    if (gdProxy) gdProxy.value = state.settings.godaddyProxyUrl || '';
+    if (gdPat) {
+      gdPat.value = '';
+      gdPat.placeholder = state.settings.godaddyPat
+        ? `Saved (${maskKey(state.settings.godaddyPat)}) - paste new PAT to replace`
+        : 'Paste GoDaddy PAT';
+    }
+    if (gdBadge) {
+      const ok = Boolean(state.settings.godaddyDomain && state.settings.godaddyPat);
+      gdBadge.textContent = ok ? 'Configured' : 'Not Connected';
+      gdBadge.style.background = ok ? 'rgba(16,185,129,0.14)' : 'var(--bg-elevated)';
+      gdBadge.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)';
+    }
+
+    const sbUrl = document.getElementById('setting-supabase-url');
+    const sbKey = document.getElementById('setting-supabase-key');
+    const sbInj = document.getElementById('setting-supabase-inject');
+    const sbBadge = document.getElementById('supabase-status-badge');
+    if (sbUrl) sbUrl.value = state.settings.supabaseUrl || '';
+    if (sbKey) {
+      sbKey.value = '';
+      sbKey.placeholder = state.settings.supabaseKey
+        ? `Saved (${maskKey(state.settings.supabaseKey)}) - paste new key to replace`
+        : 'sb_publishable_... or anon key';
+    }
+    if (sbInj) sbInj.checked = Boolean(state.settings.supabaseInject);
+    if (sbBadge) {
+      const ok = Boolean(state.settings.supabaseUrl && state.settings.supabaseKey);
+      sbBadge.textContent = ok ? 'Configured' : 'Not Connected';
+      sbBadge.style.background = ok ? 'rgba(16,185,129,0.14)' : 'var(--bg-elevated)';
+      sbBadge.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)';
+    }
+  }
+
+  function saveGoDaddySettings() {
+    state.settings.godaddyDomain = (document.getElementById('setting-godaddy-domain').value || '').trim().toLowerCase();
+    state.settings.godaddyProxyUrl = (document.getElementById('setting-godaddy-proxy').value || '').trim();
+    const newPat = (document.getElementById('setting-godaddy-pat').value || '').trim();
+    if (newPat) state.settings.godaddyPat = newPat;
+    document.getElementById('setting-godaddy-pat').value = '';
+    persist();
+    renderLaunchIntegrations();
+    toast('GoDaddy settings saved locally', 'success');
+  }
+
+  function clearGoDaddySettings() {
+    if (!confirm('Clear saved GoDaddy domain and PAT?')) return;
+    state.settings.godaddyDomain = '';
+    state.settings.godaddyPat = '';
+    state.settings.godaddyProxyUrl = '';
+    persist();
+    renderLaunchIntegrations();
+    toast('GoDaddy settings cleared');
+  }
+
+  function buildGoDaddyRecordPayload() {
+    const domain = (state.settings.godaddyDomain || document.getElementById('setting-godaddy-domain').value || '').trim().toLowerCase();
+    const type = document.getElementById('dns-record-type').value;
+    const name = (document.getElementById('dns-record-name').value || '').trim();
+    let data = (document.getElementById('dns-record-data').value || '').trim();
+    const ttl = Math.max(600, Math.min(86400, Number(document.getElementById('dns-record-ttl').value) || 600));
+    if (type === 'CNAME' && data && !data.endsWith('.')) {
+      data = data + '.';
+    }
+    return { domain, record: { type, name, data, ttl } };
+  }
+
+  function copyGoDaddyCurl() {
+    const { domain, record } = buildGoDaddyRecordPayload();
+    if (!domain || !record.name || !record.data) {
+      toast('Enter root domain, host name, and value first');
+      return;
+    }
+    const cmd = `curl -X POST "https://api.godaddy.com/v3/domains/zones/${domain}/dns-records" \
+  -H "Authorization: Bearer $GODADDY_PAT" \
+  -H "Content-Type: application/json" \
+  -d '${JSON.stringify(record)}'`;
+    navigator.clipboard?.writeText(cmd).then(() => toast('Copied GoDaddy v3 curl command')).catch(() => toast('Copy failed — check browser permissions'));
+  }
+
+  async function createGoDaddyRecord() {
+    const msgEl = document.getElementById('godaddy-result-msg');
+    const { domain, record } = buildGoDaddyRecordPayload();
+    const pat = state.settings.godaddyPat;
+    if (!domain || !pat) {
+      toast('Save your GoDaddy root domain and PAT first');
+      return;
+    }
+    if (!record.name || !record.data) {
+      toast('Enter host name and target value');
+      return;
+    }
+    const targetUrl = `https://api.godaddy.com/v3/domains/zones/${encodeURIComponent(domain)}/dns-records`;
+    const proxy = (state.settings.godaddyProxyUrl || '').trim();
+    const fetchUrl = proxy ? (proxy.includes('=') || proxy.endsWith('/') ? proxy + encodeURIComponent(targetUrl) : proxy) : targetUrl;
+
+    msgEl.classList.remove('hidden');
+    msgEl.style.color = 'var(--text-secondary)';
+    msgEl.textContent = `Creating ${record.type} record ${record.name}.${domain}...`;
+
+    try {
+      const res = await fetch(fetchUrl, {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + pat,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(record)
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => res.statusText);
+        throw new Error(`GoDaddy API (${res.status}): ${txt.slice(0, 180)}`);
+      }
+      msgEl.style.color = 'var(--status-success)';
+      msgEl.textContent = `Created ${record.type} record: ${record.name}.${domain} → ${record.data} (TTL ${record.ttl}s)`;
+      toast('GoDaddy DNS record created', 'success');
+    } catch (err) {
+      const errMsg = err.message || String(err);
+      msgEl.style.color = 'var(--status-danger)';
+      msgEl.textContent = /failed to fetch|cors|network/i.test(errMsg)
+        ? 'Browser CORS blocked direct call to api.godaddy.com. Add a CORS Proxy URL above (e.g., Cloudflare Worker) or tap "Copy curl" to run it immediately.'
+        : errMsg;
+    }
+  }
+
+  function saveSupabaseSettings() {
+    const url = (document.getElementById('setting-supabase-url').value || '').trim().replace(/\/+$/, '');
+    const newKey = (document.getElementById('setting-supabase-key').value || '').trim();
+    if (newKey && newKey.startsWith('sb_secret_')) {
+      toast('Do not use a secret key in the browser. Use sb_publishable_ or anon key.', 'error');
+      return;
+    }
+    state.settings.supabaseUrl = url;
+    if (newKey) state.settings.supabaseKey = newKey;
+    state.settings.supabaseInject = Boolean(document.getElementById('setting-supabase-inject').checked);
+    document.getElementById('setting-supabase-key').value = '';
+    persist();
+    renderLaunchIntegrations();
+    toast('Supabase settings saved locally', 'success');
+  }
+
+  function clearSupabaseSettings() {
+    if (!confirm('Clear saved Supabase URL and key?')) return;
+    state.settings.supabaseUrl = '';
+    state.settings.supabaseKey = '';
+    state.settings.supabaseInject = false;
+    persist();
+    renderLaunchIntegrations();
+    toast('Supabase settings cleared');
+  }
+
+  async function testSupabaseConnection() {
+    const msgEl = document.getElementById('supabase-result-msg');
+    const url = state.settings.supabaseUrl;
+    const key = state.settings.supabaseKey;
+    if (!url || !key) {
+      toast('Save Supabase URL and Publishable Key first');
+      return;
+    }
+    msgEl.classList.remove('hidden');
+    msgEl.style.color = 'var(--text-secondary)';
+    msgEl.textContent = 'Testing Supabase endpoint...';
+    try {
+      const res = await fetch(`${url}/rest/v1/`, {
+        headers: { 'apikey': key, 'Authorization': 'Bearer ' + key }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} (${res.statusText})`);
+      msgEl.style.color = 'var(--status-success)';
+      msgEl.textContent = `Connected to ${url} successfully.`;
+      toast('Supabase connection verified', 'success');
+    } catch (err) {
+      msgEl.style.color = 'var(--status-danger)';
+      msgEl.textContent = 'Connection failed: ' + (err.message || err);
+    }
   }
 
   function selectProviderInVault(prov) {
@@ -2577,12 +2988,23 @@ render();`
     return `
       <div class="max-w-2xl rounded-lg ux-card p-5 space-y-4" style="border-color: rgba(37,99,235,0.45);">
         <div>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium"
-            style="background: var(--primary-tint); color: var(--primary);">
-            Blueprint Plan · Ready for Review
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium"
+              style="background: var(--primary-tint); color: var(--primary);">
+              Blueprint Plan · Ready for Review
+            </span>
+            ${plan.domain ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium" style="background: rgba(16,185,129,0.12); color: var(--status-success);">${escHtml(plan.domain)}</span>` : ''}
+          </div>
           <h3 class="text-sm font-semibold ux-text mt-2">${escHtml(plan.title)}</h3>
           <p class="text-xs ux-text-sec mt-0.5">${escHtml(plan.summary)}</p>
+          ${plan.understanding ? `
+            <div class="mt-3 p-3 rounded-md ux-elevated border ux-border text-xs space-y-1">
+              <div class="text-[10px] font-semibold uppercase tracking-wider ux-text-muted flex items-center gap-1">
+                <i data-lucide="check-circle-2" class="w-3 h-3 text-emerald-500"></i> AI Understanding (Verify Before Build)
+              </div>
+              <p class="ux-text leading-relaxed">${escHtml(plan.understanding)}</p>
+            </div>
+          ` : ''}
         </div>
 
         <div class="space-y-1.5">
@@ -2623,6 +3045,32 @@ render();`
             <i data-lucide="play" class="w-3.5 h-3.5"></i> Approve &amp; Build
           </button>
           <button onclick="cancelPlan()" class="px-4 py-2 rounded-md ux-btn-ghost text-xs font-medium transition">Cancel</button>
+        </div>
+      </div>`;
+  }
+
+  function renderErrorCard(m, idx) {
+    return `
+      <div class="max-w-2xl rounded-lg ux-card p-4 space-y-3" style="border-color: rgba(239,68,68,0.45);">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-start gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5" style="background: rgba(239,68,68,0.14); color: var(--status-danger);">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold" style="color: var(--status-danger);">Generation Failed</div>
+              <p class="text-xs ux-text-sec mt-1 break-words leading-relaxed">${escHtml(m.text)}</p>
+            </div>
+          </div>
+          <span class="text-[11px] ux-text-muted shrink-0">${escHtml(m.time || '')}</span>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button onclick="retryLastAction(${idx})" class="px-3.5 py-1.5 rounded-md ux-btn-primary text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Retry
+          </button>
+          <button onclick="switchTab('vault')" class="px-3 py-1.5 rounded-md ux-btn-ghost text-xs font-medium transition">
+            Check Keys &amp; Model
+          </button>
         </div>
       </div>`;
   }
@@ -2681,6 +3129,7 @@ render();`
     let html = '<div class="max-w-4xl mx-auto space-y-4">';
     html += proj.messages.map((m, idx) => {
       if (m.type === 'build_card') return renderBuildSuccessCard(m);
+      if (m.type === 'error_card') return renderErrorCard(m, idx);
       if (m.role === 'user') {
         return `
           <div class="flex justify-end items-start gap-2.5 group">
