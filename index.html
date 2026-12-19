@@ -261,7 +261,11 @@
         <div class="flex items-center justify-between">
           <span class="text-[11px] font-semibold uppercase tracking-wider ux-text-muted">Workspace</span>
           <div class="flex items-center gap-1">
-            <button onclick="addNewFile()" title="Add New File"
+            <button onclick="triggerWorkspaceUpload()" title="Upload files (index.html, styles.css, app.js, etc.) from device"
+              class="px-2 py-1 rounded-md text-[11px] font-medium ux-btn-ghost flex items-center gap-1 transition">
+              <i data-lucide="upload" class="w-3 h-3"></i> Upload
+            </button>
+            <button onclick="addNewFile()" title="Create New Blank File"
               class="px-2 py-1 rounded-md text-[11px] font-medium ux-btn-ghost flex items-center gap-1 transition">
               <i data-lucide="file-plus" class="w-3 h-3"></i> File
             </button>
@@ -445,6 +449,13 @@
             <button id="subtab-history-btn" onclick="switchCodeSubtab('history')" class="px-3 py-1 rounded text-xs font-medium">Version History</button>
           </div>
           <div class="flex items-center gap-2">
+            <input id="workspace-file-upload" type="file" multiple class="hidden"
+              accept=".html,.htm,.css,.js,.ts,.tsx,.jsx,.json,.txt,.md,.csv,.svg,.xml,.py,.sql,.env,.yml,.yaml"
+              onchange="handleWorkspaceFileUpload(event)" />
+            <button onclick="triggerWorkspaceUpload()" class="px-2.5 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5"
+              title="Import generated files (index.html, styles.css, app.js, etc.) into this project">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Upload Files
+            </button>
             <button onclick="addNewFile()" class="px-2.5 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
               <i data-lucide="file-plus" class="w-3.5 h-3.5"></i> Add File
             </button>
@@ -757,12 +768,24 @@
               </div>
 
               <div class="pt-3 border-t ux-border space-y-3">
-                <div class="text-[11px] font-semibold uppercase tracking-wider ux-text-muted">Upload Active Project to GitHub</div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold uppercase tracking-wider ux-text-muted">Select Generated Files to Upload to GitHub</span>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="triggerWorkspaceUpload()" class="text-[11px] font-medium text-blue-500 hover:underline flex items-center gap-1">
+                      <i data-lucide="upload" class="w-3 h-3"></i> + Upload Files From Device
+                    </button>
+                    <button type="button" onclick="toggleAllGitHubFiles(true)" class="text-[11px] ux-text-sec hover:underline">All</button>
+                    <button type="button" onclick="toggleAllGitHubFiles(false)" class="text-[11px] ux-text-sec hover:underline">None</button>
+                  </div>
+                </div>
+                <div id="github-files-checklist" class="flex flex-wrap gap-2 p-2.5 rounded-md ux-elevated border ux-border min-h-[42px] items-center">
+                  <span class="text-[11px] ux-text-muted">No files in active project yet. Build or upload files first.</span>
+                </div>
                 <div class="flex flex-col sm:flex-row gap-2">
                   <input id="github-commit-msg" type="text" placeholder="Commit message (default: Update from V-CONTROL AppBuild)"
                     class="flex-1 px-3 py-2 rounded-md ux-input text-xs" />
                   <button onclick="pushProjectToGitHub()" id="github-push-btn" class="px-4 py-2 rounded-md ux-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0">
-                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Push Active Project
+                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Push Selected Files
                   </button>
                 </div>
                 <div id="github-result-msg" class="hidden text-[11px] p-2.5 rounded-md ux-elevated border ux-border"></div>
@@ -2166,6 +2189,46 @@ render();`
     renderCodeTab();
   }
 
+  function triggerWorkspaceUpload() {
+    const inp = document.getElementById('workspace-file-upload');
+    if (inp) {
+      inp.value = '';
+      inp.click();
+    }
+  }
+
+  function handleWorkspaceFileUpload(event) {
+    const files = Array.from(event.target.files || []);
+    if (!files.length) return;
+    const proj = getProject();
+    let loaded = 0;
+
+    files.forEach(file => {
+      if (file.size > 1024 * 1024) {
+        toast(`${file.name} exceeds 1 MB limit`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const content = String(reader.result || '');
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._/-]/g, '_');
+        proj.files[cleanName] = content;
+        activeFile = cleanName;
+        loaded++;
+        if (loaded === files.length || loaded > 0) {
+          buildStage = 'complete';
+          persist();
+          renderAll();
+          if (currentTab === 'code') renderCodeTab();
+          if (currentTab === 'preview' || splitViewEnabled) refreshPreview();
+          renderGitHubFilesChecklist();
+          toast(`Uploaded ${loaded} file(s) to "${proj.name}"`);
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
   function addNewFile() {
     const proj = getProject();
     const name = prompt('Enter new file name (e.g. utils.js, extra.css):');
@@ -2811,6 +2874,28 @@ window.VCONTROL_SUPABASE = {
       badgeEl.style.background = ok ? 'rgba(16,185,129,0.14)' : 'var(--bg-elevated)';
       badgeEl.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)';
     }
+    renderGitHubFilesChecklist();
+  }
+
+  function renderGitHubFilesChecklist() {
+    const box = document.getElementById('github-files-checklist');
+    if (!box) return;
+    const proj = getProject();
+    const names = Object.keys(proj.files || {});
+    if (!names.length) {
+      box.innerHTML = '<span class="text-[11px] ux-text-muted">No files in active project yet. Build or upload files first.</span>';
+      return;
+    }
+    box.innerHTML = names.map(fn => `
+      <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md ux-surface border ux-border cursor-pointer text-xs font-mono-code ux-text">
+        <input type="checkbox" class="gh-file-checkbox accent-blue-600" value="${escHtml(fn)}" checked />
+        <span>${escHtml(fn)}</span>
+      </label>
+    `).join('');
+  }
+
+  function toggleAllGitHubFiles(checked) {
+    document.querySelectorAll('.gh-file-checkbox').forEach(cb => { cb.checked = Boolean(checked); });
   }
 
   function saveGitHubSettings() {
@@ -2905,7 +2990,18 @@ window.VCONTROL_SUPABASE = {
       return;
     }
 
-    const filesToPush = { ...proj.files };
+    const checkedBoxes = Array.from(document.querySelectorAll('.gh-file-checkbox'));
+    const selectedSet = checkedBoxes.length
+      ? new Set(checkedBoxes.filter(cb => cb.checked).map(cb => cb.value))
+      : new Set(fileNames);
+    const filesToPush = {};
+    for (const fn of fileNames) {
+      if (selectedSet.has(fn)) filesToPush[fn] = proj.files[fn];
+    }
+    if (Object.keys(filesToPush).length === 0) {
+      toast('Select at least one file to push to GitHub');
+      return;
+    }
     const sbConfig = buildSupabaseConfigScript();
     if (sbConfig && !filesToPush['supabase-config.js']) {
       filesToPush['supabase-config.js'] = sbConfig;
