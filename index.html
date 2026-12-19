@@ -342,6 +342,13 @@
                         <option value="direct">Build directly</option>
                       </select>
 
+                      <button onclick="cycleThinkingLevel()" id="composer-speed-pill" type="button"
+                        class="inline-flex items-center gap-1 px-2 py-1 rounded-md ux-elevated border ux-border text-xs font-medium ux-text cursor-pointer hover:border-blue-500/60 transition shrink-0"
+                        title="Cycle reasoning depth: Auto / Fast / Balanced / Deep" aria-label="Reasoning depth">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span id="composer-speed-label">Auto</span>
+                      </button>
+
                       <select id="composer-model-select" onchange="onComposerModelChange(this.value)" aria-label="AI Model"
                         class="px-2 py-1 rounded-md ux-elevated border ux-border text-xs font-medium ux-text cursor-pointer max-w-[165px] sm:max-w-[210px] truncate">
                       </select>
@@ -679,6 +686,12 @@
     HIGH:   { label: 'Deep',     icon: 'brain',    badge: 'Deep (HIGH)',     cls: 'bg-purple-500/15 border-purple-500/40 text-purple-300' }
   };
 
+  const AUTO_MODEL_TABLE = {
+    gemini:   { quick: 'gemini-3.5-flash-lite', standard: 'gemini-3.8-flash', complex: 'gemini-4-neon' },
+    openai:   { quick: 'gpt-6-luna',            standard: 'gpt-6.2-sol',      complex: 'gpt-6.3-astra' },
+    deepseek: { quick: 'deepseek-flash',        standard: 'deepseek-flash',   complex: 'deepseek-v4-pro' }
+  };
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
@@ -867,35 +880,93 @@
     toast(`Gemini Speed: ${THINKING_META[next].badge}`);
   }
 
-  // Smart Auto Router: picks LOW / MEDIUM / HIGH per task so Gemini 4 doesn't stall on default HIGH
+  // Smart Auto Router: picks LOW / MEDIUM / HIGH and model tier (quick / standard / complex)
   function resolveThinkingLevel(stage, promptText, ctx = {}) {
-    const selected = getThinkingLevel();
-    if (selected !== 'AUTO') {
-      return { level: selected, icon: THINKING_META[selected].icon, badge: THINKING_META[selected].badge, isAuto: false };
-    }
-
     const text = String(promptText || '').toLowerCase();
     const complexRx = /\b(bug|fix|error|broken|debug|refactor|optimize|algorithm|canvas|game|3d|webgl|chart|graph|dashboard|spreadsheet|auth|login|encrypt|database|sqlite|api|sync|drag|drop|animation|physics|multi-page|wizard)\b/i;
 
     let picked = 'MEDIUM';
+    let tier = 'standard';
     if (stage === 'plan') {
       picked = (text.length > 260 || complexRx.test(text)) ? 'MEDIUM' : 'LOW';
+      tier = 'complex';
     } else {
       const fileCount = ctx.fileCount || 0;
       const isQuickEdit = Boolean(ctx.hasExistingFiles && !ctx.hasApprovedPlan && text.length <= 150 && !complexRx.test(text));
       const isComplexBuild = Boolean(complexRx.test(text) || fileCount >= 4 || text.length > 300);
 
-      if (isComplexBuild) picked = 'HIGH';
-      else if (isQuickEdit) picked = 'LOW';
-      else picked = 'MEDIUM';
+      if (isComplexBuild) {
+        picked = 'HIGH';
+        tier = 'complex';
+      } else if (isQuickEdit) {
+        picked = 'LOW';
+        tier = 'quick';
+      } else {
+        picked = 'MEDIUM';
+        tier = 'standard';
+      }
+    }
+
+    const selected = getThinkingLevel();
+    if (selected !== 'AUTO') {
+      return { level: selected, tier, icon: THINKING_META[selected].icon, badge: THINKING_META[selected].badge, isAuto: false };
     }
 
     return {
       level: picked,
+      tier,
       icon: 'sparkles',
       badge: `Auto → ${THINKING_META[picked].label}`,
       isAuto: true
     };
+  }
+
+  function resolveRequestModel(tier) {
+    const provider = state.settings.provider || 'gemini';
+    const savedModel = state.settings.model || DEFAULT_MODELS[provider] || 'gemini-4-hydrogen';
+    if (!state.settings.autoModel) {
+      return { model: savedModel, standardModel: savedModel, isAutoModel: false };
+    }
+    const table = AUTO_MODEL_TABLE[provider];
+    if (!table) {
+      return { model: savedModel, standardModel: savedModel, isAutoModel: true };
+    }
+    const pickedModel = table[tier] || table.standard || savedModel;
+    const standardModel = table.standard || savedModel;
+    return { model: pickedModel, standardModel, isAutoModel: true };
+  }
+
+  async function callWithAutoModelRetry(opts) {
+    const { stageLabel, auditAction, promptText, redactionsCount, filesIncluded, resolved, modelPlan, systemPrompt, userMsg } = opts;
+    logAudit(auditAction, promptText, redactionsCount, filesIncluded, modelPlan.model);
+    mountStreamCard(stageLabel, resolved.badge, resolved.icon, modelPlan.model);
+    try {
+      const raw = await callProviderStream(systemPrompt, userMsg, {
+        model: modelPlan.model,
+        thinkingLevel: resolved.level,
+        onChunk: (txt) => updateStreamCard(txt)
+      });
+      removeStreamCard();
+      return { raw, usedModel: modelPlan.model };
+    } catch (err) {
+      removeStreamCard();
+      const canRetry = err.name !== 'AbortError' &&
+        modelPlan.isAutoModel &&
+        modelPlan.standardModel &&
+        modelPlan.standardModel !== modelPlan.model;
+      if (!canRetry) throw err;
+
+      toast(`${modelPlan.model} failed — retrying with ${modelPlan.standardModel}`);
+      logAudit(auditAction + '_RETRY', promptText, redactionsCount, filesIncluded, modelPlan.standardModel);
+      mountStreamCard(stageLabel + ' (Retry)', resolved.badge, resolved.icon, modelPlan.standardModel);
+      const raw = await callProviderStream(systemPrompt, userMsg, {
+        model: modelPlan.standardModel,
+        thinkingLevel: resolved.level,
+        onChunk: (txt) => updateStreamCard(txt)
+      });
+      removeStreamCard();
+      return { raw, usedModel: modelPlan.standardModel };
+    }
   }
 
   function cancelActiveStream() {
@@ -906,15 +977,16 @@
     }
   }
 
-  function mountStreamCard(stageLabel, badgeOverride, iconOverride) {
+  function mountStreamCard(stageLabel, badgeOverride, iconOverride, modelOverride) {
     removeStreamCard();
     const feed = document.getElementById('chat-feed');
     const container = feed.firstElementChild || feed;
     const lvl = getThinkingLevel();
     const isGem = state.settings.provider === 'gemini';
+    const activeModel = modelOverride || state.settings.model || 'AI';
     const speedBadge = isGem
-      ? (badgeOverride || THINKING_META[lvl].badge)
-      : `${state.settings.provider.toUpperCase()} Stream`;
+      ? `${badgeOverride || THINKING_META[lvl].badge} · ${activeModel}`
+      : `${state.settings.provider.toUpperCase()} · ${activeModel}`;
     const speedIcon = isGem
       ? (iconOverride || THINKING_META[lvl].icon || 'sparkles')
       : 'cpu';
@@ -941,7 +1013,7 @@
           </div>
         </div>
         <div id="stream-files-bar" class="hidden flex flex-wrap gap-1.5"></div>
-        <pre id="stream-code-box" class="max-h-44 overflow-y-auto p-3 rounded-xl bg-[#070B13] border border-slate-800/90 text-[11px] font-mono text-emerald-300/90 whitespace-pre-wrap break-all leading-relaxed">Connecting to ${escHtml(state.settings.model || 'AI')}...</pre>
+        <pre id="stream-code-box" class="max-h-44 overflow-y-auto p-3 rounded-xl bg-[#070B13] border border-slate-800/90 text-[11px] font-mono text-emerald-300/90 whitespace-pre-wrap break-all leading-relaxed">Connecting to ${escHtml(activeModel)}...</pre>
       </div>
     `;
     container.appendChild(card);
@@ -999,7 +1071,8 @@
   }
 
   async function callProviderStream(systemPrompt, userPrompt, opts = {}) {
-    const { provider, model, apiKey } = state.settings;
+    const { provider, apiKey } = state.settings;
+    const model = opts.model || state.settings.model;
     const onChunk = opts.onChunk || (() => {});
     const rawLvl = (opts.thinkingLevel || getThinkingLevel()).toUpperCase();
     const thinkingOverride = ['LOW', 'MEDIUM', 'HIGH'].includes(rawLvl) ? rawLvl : 'MEDIUM';
@@ -1130,12 +1203,12 @@
     }
   }
 
-  function logAudit(action, preview, redactions, filesIncluded) {
+  function logAudit(action, preview, redactions, filesIncluded, modelOverride) {
     const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
     state.auditLogs.unshift({
       time: nowTime(),
       provider: hasKey ? state.settings.provider : 'demo-offline',
-      model: hasKey ? state.settings.model : 'built-in-template',
+      model: hasKey ? (modelOverride || state.settings.model) : 'built-in-template',
       action,
       redactions,
       files: filesIncluded || [],
@@ -1384,10 +1457,10 @@
     try {
       const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
       const existingNames = Object.keys(proj.files);
-      logAudit('BLUEPRINT_PLAN', promptText, redactionsCount, existingNames);
 
       let plan = null;
       if (!hasKey) {
+        logAudit('BLUEPRINT_PLAN', promptText, redactionsCount, existingNames);
         await new Promise(r => setTimeout(r, 450));
         plan = {
           prompt: promptText,
@@ -1424,12 +1497,18 @@ Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly 
           : `New app idea: ${promptText}`;
 
         const resolved = resolveThinkingLevel('plan', promptText);
-        mountStreamCard('Streaming Blueprint Plan...', resolved.badge, resolved.icon);
-        const raw = await callProviderStream(systemPrompt, userMsg, {
-          thinkingLevel: resolved.level,
-          onChunk: (txt) => updateStreamCard(txt)
+        const modelPlan = resolveRequestModel(resolved.tier);
+        const { raw } = await callWithAutoModelRetry({
+          stageLabel: 'Streaming Blueprint Plan...',
+          auditAction: 'BLUEPRINT_PLAN',
+          promptText,
+          redactionsCount,
+          filesIncluded: existingNames,
+          resolved,
+          modelPlan,
+          systemPrompt,
+          userMsg
         });
-        removeStreamCard();
         const jsonMatch = raw.match(/\{[\s\S]*\}/);
         const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
 
@@ -1560,10 +1639,11 @@ Keep files between 2 and 5 clean web files (HTML/CSS/JS/JSON) that run directly 
     try {
       const hasKey = Boolean(state.settings.apiKey && state.settings.apiKey.trim().length > 5);
       const existingFileNames = Object.keys(proj.files);
-      logAudit('MULTI_FILE_BUILD', promptText, redactionsCount, existingFileNames);
 
       let generatedFiles = {};
+      let usedModel = state.settings.model;
       if (!hasKey) {
+        logAudit('MULTI_FILE_BUILD', promptText, redactionsCount, existingFileNames);
         await new Promise(r => setTimeout(r, 650));
         generatedFiles = generateDemoMultiFileApp(promptText, approvedPlan ? approvedPlan.title : proj.name);
       } else {
@@ -1611,13 +1691,20 @@ Required Files to Generate: ${targetFiles}${existingContext}`;
           hasApprovedPlan: Boolean(approvedPlan),
           fileCount: plannedCount
         });
-        mountStreamCard('Streaming Multi-File Code...', resolved.badge, resolved.icon);
-        const raw = await callProviderStream(systemPrompt, userMsg, {
-          thinkingLevel: resolved.level,
-          onChunk: (txt) => updateStreamCard(txt)
+        const modelPlan = resolveRequestModel(resolved.tier);
+        const result = await callWithAutoModelRetry({
+          stageLabel: 'Streaming Multi-File Code...',
+          auditAction: 'MULTI_FILE_BUILD',
+          promptText,
+          redactionsCount,
+          filesIncluded: existingFileNames,
+          resolved,
+          modelPlan,
+          systemPrompt,
+          userMsg
         });
-        removeStreamCard();
-        generatedFiles = parseMultiFileOutput(raw);
+        usedModel = result.usedModel;
+        generatedFiles = parseMultiFileOutput(result.raw);
       }
 
       if (Object.keys(generatedFiles).length === 0) {
@@ -1652,7 +1739,7 @@ Required Files to Generate: ${targetFiles}${existingContext}`;
         time: nowTime(),
         title: approvedPlan ? approvedPlan.title : proj.name,
         fileCount: Object.keys(proj.files).length,
-        engine: hasKey ? `${state.settings.provider} · ${state.settings.model}` : 'Demo Mode (Add API key in Vault for live AI)',
+        engine: hasKey ? `${state.settings.provider} · ${usedModel}` : 'Demo Mode (Add API key in Vault for live AI)',
         features: featureList
       });
 
@@ -2051,22 +2138,32 @@ render();`
     if (!sel) return;
     const curProv = state.settings.provider || 'gemini';
     const curModel = state.settings.model || DEFAULT_MODELS[curProv] || 'gemini-4-hydrogen';
+    const isAutoModel = Boolean(state.settings.autoModel);
     const curVal = curProv + '::' + curModel;
 
-    sel.innerHTML = PROVIDER_MODEL_GROUPS.map(g => {
+    const autoOpt = `<option value="__auto__" ${isAutoModel ? 'selected' : ''}>Auto (best for the task)</option>`;
+    sel.innerHTML = autoOpt + PROVIDER_MODEL_GROUPS.map(g => {
       const models = g.models.includes(curModel) && g.provider === curProv
         ? g.models
         : (g.provider === curProv ? [curModel, ...g.models] : g.models);
       return `<optgroup label="${escHtml(g.label)}">${models.map(m =>
-        `<option value="${escHtml(g.provider + '::' + m)}" ${g.provider + '::' + m === curVal ? 'selected' : ''}>${escHtml(m)}</option>`
+        `<option value="${escHtml(g.provider + '::' + m)}" ${!isAutoModel && g.provider + '::' + m === curVal ? 'selected' : ''}>${escHtml(m)}</option>`
       ).join('')}</optgroup>`;
     }).join('');
   }
 
   function onComposerModelChange(val) {
+    if (val === '__auto__') {
+      state.settings.autoModel = true;
+      persist();
+      updateHeaderAndBadges();
+      toast('Model routing: Auto (best for the task)');
+      return;
+    }
     const [prov, ...rest] = val.split('::');
     const mod = rest.join('::');
     if (!prov || !mod) return;
+    state.settings.autoModel = false;
     state.settings.provider = prov;
     state.settings.model = mod;
     persist();
@@ -2631,6 +2728,16 @@ render();`
     }
 
     populateComposerModelSelect();
+
+    const speedPill = document.getElementById('composer-speed-pill');
+    if (speedPill) {
+      const isGem = (state.settings.provider || 'gemini') === 'gemini';
+      const lvl = getThinkingLevel();
+      const meta = THINKING_META[lvl] || THINKING_META.AUTO;
+      speedPill.classList.toggle('hidden', !isGem);
+      speedPill.innerHTML = `<i data-lucide="${escHtml(meta.icon)}" class="w-3.5 h-3.5 shrink-0"></i><span id="composer-speed-label">${escHtml(meta.label)}</span>`;
+      lucide.createIcons();
+    }
 
     const badge = document.getElementById('mode-badge');
     const badgeTxt = document.getElementById('mode-badge-text');
