@@ -4,8 +4,8 @@
   "description": "V-CONTROL AppBuild — Private AI App Builder with Blueprint Planning, Multi-File Projects, Live Preview & ZIP Export.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0B0F19",
-  "theme_color": "#0B0F19",
+  "background_color": "#0B1120",
+  "theme_color": "#0B1120",
   "orientation": "any",
   "icons": [
     {
