@@ -196,6 +196,11 @@
             <i data-lucide="download" class="w-3.5 h-3.5 ux-text-sec"></i>
             <span>Export Project ZIP</span>
           </button>
+          <button role="menuitem" onclick="closeActionsMenu(); pushProjectToGitHub()"
+            class="w-full px-3 py-2 text-left text-xs ux-text hover:bg-blue-600/10 flex items-center gap-2.5 transition">
+            <i data-lucide="git-branch" class="w-3.5 h-3.5 ux-text-sec"></i>
+            <span>Push to GitHub</span>
+          </button>
           <button role="menuitem" onclick="closeActionsMenu(); reloadApp()"
             class="w-full px-3 py-2 text-left text-xs ux-text hover:bg-blue-600/10 flex items-center gap-2.5 transition">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5 ux-text-sec"></i>
@@ -443,6 +448,9 @@
             <button onclick="addNewFile()" class="px-2.5 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
               <i data-lucide="file-plus" class="w-3.5 h-3.5"></i> Add File
             </button>
+            <button onclick="pushProjectToGitHub()" class="px-2.5 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
+              <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Push GitHub
+            </button>
             <button onclick="exportZip()" class="px-3 py-1.5 rounded-md ux-btn-primary text-xs font-semibold flex items-center gap-1.5">
               <i data-lucide="download" class="w-3.5 h-3.5"></i> Export ZIP
             </button>
@@ -689,6 +697,76 @@
                   style="border-color: rgba(239,68,68,0.35); color: var(--status-danger);">Clear</button>
               </div>
               <div id="supabase-result-msg" class="hidden text-[11px] p-2.5 rounded-md ux-elevated border ux-border"></div>
+            </div>
+
+            <!-- GitHub Direct Upload Card -->
+            <div id="github-integration-card" class="lg:col-span-2 ux-card rounded-lg p-5 space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-semibold ux-text flex items-center gap-1.5">
+                    <i data-lucide="git-branch" class="w-4 h-4 text-blue-500"></i> GitHub Direct Upload (Push Files)
+                  </h2>
+                  <p class="text-[11px] ux-text-sec mt-0.5">Push your active project files directly to GitHub from the browser using a Fine-Grained PAT (<span class="font-mono-code">Contents: Read &amp; Write</span>).</p>
+                </div>
+                <span id="github-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-medium ux-elevated ux-text-muted">Not Connected</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">GitHub Owner / Username</label>
+                  <input id="setting-github-owner" type="text" placeholder="e.g. vcontrol-in"
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">Repository Name</label>
+                  <input id="setting-github-repo" type="text" placeholder="e.g. my-app-repo"
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">Branch</label>
+                  <input id="setting-github-branch" type="text" placeholder="main"
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">Folder Path (Optional)</label>
+                  <input id="setting-github-path" type="text" placeholder="blank = repo root"
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">GitHub Personal Access Token (PAT)</label>
+                  <input id="setting-github-pat" type="password" placeholder="github_pat_... or ghp_..."
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium ux-text-sec mb-1">Custom Domain CNAME (Optional)</label>
+                  <input id="setting-github-cname" type="text" placeholder="e.g. bhrigu.vcontrol.in (creates CNAME file)"
+                    class="w-full px-3 py-2 rounded-md ux-input text-xs font-mono-code" />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="saveGitHubSettings()" class="px-3.5 py-1.5 rounded-md ux-btn-primary text-xs font-semibold">Save GitHub</button>
+                <button onclick="testGitHubConnection()" id="github-test-btn" class="px-3 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
+                  <i data-lucide="activity" class="w-3.5 h-3.5"></i> Test Repo
+                </button>
+                <button onclick="clearGitHubSettings()" class="px-3 py-1.5 rounded-md border text-xs font-medium"
+                  style="border-color: rgba(239,68,68,0.35); color: var(--status-danger);">Clear</button>
+              </div>
+
+              <div class="pt-3 border-t ux-border space-y-3">
+                <div class="text-[11px] font-semibold uppercase tracking-wider ux-text-muted">Upload Active Project to GitHub</div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="github-commit-msg" type="text" placeholder="Commit message (default: Update from V-CONTROL AppBuild)"
+                    class="flex-1 px-3 py-2 rounded-md ux-input text-xs" />
+                  <button onclick="pushProjectToGitHub()" id="github-push-btn" class="px-4 py-2 rounded-md ux-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0">
+                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Push Active Project
+                  </button>
+                </div>
+                <div id="github-result-msg" class="hidden text-[11px] p-2.5 rounded-md ux-elevated border ux-border"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -2561,6 +2639,7 @@ window.VCONTROL_SUPABASE = {
       sbBadge.style.background = ok ? 'rgba(16,185,129,0.14)' : 'var(--bg-elevated)';
       sbBadge.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)';
     }
+    renderGitHubIntegration();
   }
 
   function saveGoDaddySettings() {
@@ -2702,6 +2781,220 @@ window.VCONTROL_SUPABASE = {
     } catch (err) {
       msgEl.style.color = 'var(--status-danger)';
       msgEl.textContent = 'Connection failed: ' + (err.message || err);
+    }
+  }
+
+  // ================= GITHUB DIRECT UPLOAD INTEGRATION =================
+  function renderGitHubIntegration() {
+    const ownerEl = document.getElementById('setting-github-owner');
+    const repoEl = document.getElementById('setting-github-repo');
+    const branchEl = document.getElementById('setting-github-branch');
+    const pathEl = document.getElementById('setting-github-path');
+    const patEl = document.getElementById('setting-github-pat');
+    const cnameEl = document.getElementById('setting-github-cname');
+    const badgeEl = document.getElementById('github-status-badge');
+
+    if (ownerEl) ownerEl.value = state.settings.githubOwner || '';
+    if (repoEl) repoEl.value = state.settings.githubRepo || '';
+    if (branchEl) branchEl.value = state.settings.githubBranch || 'main';
+    if (pathEl) pathEl.value = state.settings.githubPath || '';
+    if (cnameEl) cnameEl.value = state.settings.githubCname || '';
+    if (patEl) {
+      patEl.value = '';
+      patEl.placeholder = state.settings.githubPat
+        ? `Saved (${maskKey(state.settings.githubPat)}) - paste new PAT to replace`
+        : 'github_pat_... or ghp_...';
+    }
+    if (badgeEl) {
+      const ok = Boolean(state.settings.githubOwner && state.settings.githubRepo && state.settings.githubPat);
+      badgeEl.textContent = ok ? `${state.settings.githubOwner}/${state.settings.githubRepo}` : 'Not Connected';
+      badgeEl.style.background = ok ? 'rgba(16,185,129,0.14)' : 'var(--bg-elevated)';
+      badgeEl.style.color = ok ? 'var(--status-success)' : 'var(--text-muted)';
+    }
+  }
+
+  function saveGitHubSettings() {
+    state.settings.githubOwner = (document.getElementById('setting-github-owner').value || '').trim();
+    state.settings.githubRepo = (document.getElementById('setting-github-repo').value || '').trim();
+    state.settings.githubBranch = (document.getElementById('setting-github-branch').value || '').trim() || 'main';
+    state.settings.githubPath = (document.getElementById('setting-github-path').value || '').trim().replace(/^\/+|\/+$/g, '');
+    state.settings.githubCname = (document.getElementById('setting-github-cname').value || '').trim().toLowerCase();
+    const newPat = (document.getElementById('setting-github-pat').value || '').trim();
+    if (newPat) state.settings.githubPat = newPat;
+    document.getElementById('setting-github-pat').value = '';
+    persist();
+    renderGitHubIntegration();
+    toast('GitHub settings saved locally', 'success');
+  }
+
+  function clearGitHubSettings() {
+    if (!confirm('Clear saved GitHub repository and PAT?')) return;
+    state.settings.githubOwner = '';
+    state.settings.githubRepo = '';
+    state.settings.githubBranch = 'main';
+    state.settings.githubPath = '';
+    state.settings.githubCname = '';
+    state.settings.githubPat = '';
+    persist();
+    renderGitHubIntegration();
+    toast('GitHub settings cleared');
+  }
+
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(String(str || ''));
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  async function testGitHubConnection() {
+    const msgEl = document.getElementById('github-result-msg');
+    const owner = state.settings.githubOwner;
+    const repo = state.settings.githubRepo;
+    const pat = state.settings.githubPat;
+    if (!owner || !repo || !pat) {
+      toast('Save GitHub Owner, Repository, and PAT first');
+      return;
+    }
+    msgEl.classList.remove('hidden');
+    msgEl.style.color = 'var(--text-secondary)';
+    msgEl.textContent = `Testing access to ${owner}/${repo}...`;
+    try {
+      const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, {
+        headers: {
+          'Authorization': 'Bearer ' + pat,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+      const canPush = data.permissions ? data.permissions.push : true;
+      msgEl.style.color = 'var(--status-success)';
+      msgEl.textContent = `Connected to ${data.full_name} (${data.private ? 'Private' : 'Public'}, default branch: ${data.default_branch}${canPush ? ', push enabled' : ', read-only'}).`;
+      toast('GitHub repository verified', 'success');
+    } catch (err) {
+      msgEl.style.color = 'var(--status-danger)';
+      msgEl.textContent = 'GitHub check failed: ' + (err.message || err);
+    }
+  }
+
+  async function pushProjectToGitHub() {
+    const proj = getProject();
+    const fileNames = Object.keys(proj.files || {});
+    if (!fileNames.length) {
+      toast('Build an app first before pushing to GitHub');
+      return;
+    }
+
+    const owner = state.settings.githubOwner;
+    const repo = state.settings.githubRepo;
+    const branch = state.settings.githubBranch || 'main';
+    const basePath = (state.settings.githubPath || '').replace(/^\/+|\/+$/g, '');
+    const pat = state.settings.githubPat;
+
+    if (!owner || !repo || !pat) {
+      switchTab('vault');
+      setTimeout(() => {
+        document.getElementById('github-integration-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+      toast('Configure your GitHub Owner, Repo, and PAT in Vault first');
+      return;
+    }
+
+    const filesToPush = { ...proj.files };
+    const sbConfig = buildSupabaseConfigScript();
+    if (sbConfig && !filesToPush['supabase-config.js']) {
+      filesToPush['supabase-config.js'] = sbConfig;
+    }
+    if (state.settings.githubCname && !filesToPush['CNAME']) {
+      filesToPush['CNAME'] = state.settings.githubCname + '\n';
+    }
+
+    const entries = Object.entries(filesToPush);
+    const customMsg = (document.getElementById('github-commit-msg')?.value || '').trim();
+    const commitBase = customMsg || `Update ${proj.name} from V-CONTROL AppBuild`;
+    const pushBtn = document.getElementById('github-push-btn');
+    const msgEl = document.getElementById('github-result-msg');
+
+    if (pushBtn) pushBtn.disabled = true;
+    if (msgEl) {
+      msgEl.classList.remove('hidden');
+      msgEl.style.color = 'var(--text-secondary)';
+      msgEl.textContent = `Starting upload of ${entries.length} file(s) to ${owner}/${repo} (${branch})...`;
+    }
+    toast(`Pushing ${entries.length} file(s) to ${owner}/${repo}...`);
+
+    const headers = {
+      'Authorization': 'Bearer ' + pat,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+
+    try {
+      const uploadedPaths = [];
+      for (let i = 0; i < entries.length; i++) {
+        const [fname, content] = entries[i];
+        const cleanFname = fname.replace(/^\/+/, '');
+        const fullPath = basePath ? `${basePath}/${cleanFname}` : cleanFname;
+        const encodedPath = fullPath.split('/').map(encodeURIComponent).join('/');
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
+
+        if (msgEl) msgEl.textContent = `Uploading ${i + 1}/${entries.length}: ${fullPath}...`;
+
+        // Check if file already exists to retrieve its SHA for updating
+        let existingSha = null;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+        if (getRes.ok) {
+          const existing = await getRes.json().catch(() => ({}));
+          if (existing && existing.sha) existingSha = existing.sha;
+        } else if (getRes.status !== 404) {
+          const errData = await getRes.json().catch(() => ({}));
+          throw new Error(`Check failed for ${fullPath} (${getRes.status}): ${errData.message || getRes.statusText}`);
+        }
+
+        const payload = {
+          message: `${commitBase} (${cleanFname})`,
+          content: utf8ToBase64(content),
+          branch
+        };
+        if (existingSha) payload.sha = existingSha;
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(payload)
+        });
+        if (!putRes.ok) {
+          const errData = await putRes.json().catch(() => ({}));
+          throw new Error(`Upload failed for ${fullPath} (${putRes.status}): ${errData.message || putRes.statusText}`);
+        }
+        uploadedPaths.push(fullPath);
+      }
+
+      logAudit('GITHUB_PUSH', `${owner}/${repo}@${branch}: ${commitBase}`, 0, uploadedPaths, 'github-api');
+      persist();
+      updateHeaderAndBadges();
+
+      const repoUrl = `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tree/${encodeURIComponent(branch)}${basePath ? '/' + basePath : ''}`;
+      if (msgEl) {
+        msgEl.style.color = 'var(--status-success)';
+        msgEl.innerHTML = `Uploaded ${uploadedPaths.length} file(s) to <a href="${repoUrl}" target="_blank" rel="noopener noreferrer" class="underline font-semibold">${escHtml(owner)}/${escHtml(repo)} (${escHtml(branch)})</a>.`;
+      }
+      toast(`Pushed ${uploadedPaths.length} file(s) to GitHub!`, 'success');
+    } catch (err) {
+      const errText = err.message || String(err);
+      if (msgEl) {
+        msgEl.style.color = 'var(--status-danger)';
+        msgEl.textContent = 'GitHub Push Error: ' + errText;
+      }
+      toast('GitHub push failed: ' + errText.slice(0, 80), 'error');
+    } finally {
+      if (pushBtn) pushBtn.disabled = false;
     }
   }
 
@@ -3110,6 +3403,9 @@ window.VCONTROL_SUPABASE = {
           </button>
           <button onclick="exportZip()" class="px-3.5 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
             <i data-lucide="download" class="w-3.5 h-3.5"></i> Export ZIP
+          </button>
+          <button onclick="pushProjectToGitHub()" class="px-3.5 py-1.5 rounded-md ux-btn-ghost text-xs font-medium flex items-center gap-1.5">
+            <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Push to GitHub
           </button>
         </div>
       </div>`;
