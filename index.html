@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0B1120" />
-  <title>V-CONTROL AppBuild v4.6.1 — Personal Studio</title>
+  <title>V-CONTROL AppBuild v4.6.2 — Personal Studio</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -90,9 +90,9 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="font-extrabold tracking-wide text-xs sm:text-sm text-white truncate">V-CONTROL</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">v4.6.1</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">v4.6.2</span>
           </div>
-          <div id="header-model-meta" class="text-[10px] ux-text-muted truncate">local workspace · gemini-4-neon · Auto</div>
+          <div id="header-model-meta" class="text-[10px] ux-text-muted truncate">local workspace · gemini-4-hydrogen · Auto</div>
         </div>
       </div>
     </div>
@@ -113,8 +113,14 @@
       </button>
     </nav>
 
-    <!-- Header Quick Actions -->
+    <!-- Header Quick Actions + Live Model & Status Badge -->
     <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="switchTab('vault')" id="corner-model-badge" title="Active AI Model & Status (Tap to configure in Vault)"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#090E1A] border border-slate-700/90 hover:border-blue-500/60 text-[11px] font-mono-code transition">
+        <span id="corner-status-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+        <span id="corner-model-name" class="text-slate-200 font-semibold max-w-[115px] sm:max-w-[175px] truncate">gemini-4-hydrogen</span>
+        <span id="corner-status-text" class="text-[10px] text-amber-300 font-sans font-semibold hidden sm:inline">Demo</span>
+      </button>
       <button onclick="openNewProjectModal()" class="px-2.5 py-1.5 rounded-lg ux-btn-primary text-xs font-semibold flex items-center gap-1">
         <i data-lucide="plus" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">New App</span>
@@ -235,20 +241,15 @@
               accept=".html,.htm,.css,.js,.ts,.tsx,.jsx,.json,.txt,.md,.csv,.svg,.xml,.py"
               onchange="handleWorkspaceFileUpload(event)" />
 
-            <!-- Main Composer Pill -->
+            <!-- Main Composer Pill (Voice Typing Mic moved to RIGHT side) -->
             <div class="p-1.5 rounded-2xl ux-surface border border-slate-700/90 focus-within:border-blue-500 flex items-center gap-1.5 shadow-2xl">
               <button onclick="togglePlusDrawer()" id="plus-drawer-btn" title="Attachments & Creative Modes"
                 class="w-9 h-9 rounded-xl ux-elevated hover:bg-slate-700 text-slate-200 flex items-center justify-center shrink-0 transition">
                 <i data-lucide="plus" class="w-4 h-4"></i>
               </button>
 
-              <button onclick="toggleVoiceTyping()" id="voice-mic-btn" title="Voice Typing"
-                class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 shrink-0 transition">
-                <i data-lucide="mic" class="w-4 h-4"></i>
-              </button>
-
               <input id="chat-input" type="text" placeholder="Describe your V-Control app, or tap + for tools..."
-                class="flex-1 bg-transparent py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none min-w-0"
+                class="flex-1 bg-transparent pl-1.5 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none min-w-0"
                 onkeydown="if(event.key==='Enter') handleSend()" />
 
               <!-- Thinking / Auto Routing Pill -->
@@ -257,6 +258,12 @@
                 class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 shrink-0">
                 <i data-lucide="sparkles" class="w-3 h-3"></i>
                 <span id="composer-speed-label">Auto</span>
+              </button>
+
+              <!-- Tap to Speak / Voice Typing Button (Right Side) -->
+              <button onclick="toggleVoiceTyping()" id="voice-mic-btn" title="Tap to speak (Voice typing)"
+                class="p-2 rounded-xl ux-elevated text-slate-300 hover:text-white hover:bg-slate-700 shrink-0 transition">
+                <i data-lucide="mic" class="w-4 h-4"></i>
               </button>
 
               <button onclick="handleSend()" id="send-btn"
@@ -352,30 +359,30 @@
             </div>
           </div>
 
-          <!-- AI Provider & Model Selector -->
+          <!-- AI Provider & Model Selector (Only Current Active Models) -->
           <div class="p-4 sm:p-5 rounded-2xl ux-surface border ux-border space-y-3.5">
             <h3 class="text-sm font-bold text-white flex items-center gap-2">
-              <i data-lucide="key-round" class="w-4 h-4 text-blue-400"></i> AI Provider &amp; Model Vault
+              <i data-lucide="key-round" class="w-4 h-4 text-blue-400"></i> AI Provider &amp; Current Model Vault
             </h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label class="block text-[11px] uppercase tracking-wider ux-text-muted mb-1">Provider</label>
                 <select id="setting-provider" onchange="onProviderChange()" class="w-full px-3 py-2 rounded-xl ux-input text-xs">
                   <option value="gemini">Google Gemini (Recommended)</option>
-                  <option value="openai">OpenAI (GPT)</option>
+                  <option value="openai">OpenAI (GPT-6 Series)</option>
                   <option value="openrouter">OpenRouter</option>
                   <option value="groq">Groq</option>
                   <option value="deepseek">DeepSeek</option>
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] uppercase tracking-wider ux-text-muted mb-1">Model Preset</label>
+                <label class="block text-[11px] uppercase tracking-wider ux-text-muted mb-1">Current Active Model</label>
                 <select id="setting-model-select" onchange="onModelPresetChange()" class="w-full px-3 py-2 rounded-xl ux-input text-xs"></select>
               </div>
             </div>
             <div>
               <label class="block text-[11px] uppercase tracking-wider ux-text-muted mb-1">Active / Custom Model ID</label>
-              <input id="setting-model" type="text" placeholder="e.g. gemini-4-neon or gemini-2.5-pro" class="w-full px-3 py-2 rounded-xl ux-input text-xs font-mono-code" />
+              <input id="setting-model" type="text" placeholder="e.g. gemini-4-hydrogen or gemini-4-neon" class="w-full px-3 py-2 rounded-xl ux-input text-xs font-mono-code" />
             </div>
             <div>
               <label class="block text-[11px] uppercase tracking-wider ux-text-muted mb-1">API Key</label>
@@ -487,18 +494,18 @@
           </div>
           <div class="min-w-0">
             <div class="text-sm font-semibold text-white">Create images</div>
-            <div class="text-xs ux-text-sec">Visualise and edit app graphics</div>
+            <div class="text-xs ux-text-sec">Visualise and edit app graphics (Nano Banana 3)</div>
           </div>
         </button>
 
-        <button onclick="selectComposerTool('video', 'Create videos', 'Describe the short promo or demo video scene (Veo)...')"
+        <button onclick="selectComposerTool('video', 'Create videos', 'Describe the short promo or demo video scene (Veo 3.1)...')"
           class="w-full p-3 rounded-2xl hover:bg-[#1E293B] flex items-center gap-3.5 text-left transition">
           <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
             <i data-lucide="clapperboard" class="w-5 h-5"></i>
           </div>
           <div class="min-w-0">
             <div class="text-sm font-semibold text-white">Create videos</div>
-            <div class="text-xs ux-text-sec">Bring ideas to life with Veo</div>
+            <div class="text-xs ux-text-sec">Bring ideas to life with Veo 3.1</div>
           </div>
         </button>
 
@@ -594,22 +601,26 @@
 <script>
   const STORAGE_KEY = 'vcontrol_appbuild_v1';
 
+  // Only active, non-retired models as of December 2026 (all retired 2.5 / 2.0 / 1.5 / GPT-5 / o3 models removed)
   const MODEL_CATALOG = {
     gemini: [
-      { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Deep Build)', fastId: 'gemini-4-hydrogen', fallbackId: 'gemini-2.5-pro' },
-      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Fast Worker)', fastId: 'gemini-4-hydrogen', fallbackId: 'gemini-2.5-flash' },
-      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep)', fastId: 'gemini-2.5-flash', fallbackId: 'gemini-2.5-flash' },
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast)', fastId: 'gemini-2.5-flash', fallbackId: 'gemini-2.5-flash' }
+      { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Everyday & Free Tier)', fastId: 'gemini-3.5-flash-lite', fallbackId: 'gemini-3.8-flash' },
+      { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Fast Frontier Coding)', fastId: 'gemini-4-hydrogen', fallbackId: 'gemini-4-hydrogen' },
+      { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Deepest Reasoning)', fastId: 'gemini-4-hydrogen', fallbackId: 'gemini-4-neon' },
+      { id: 'gemini-helium', label: 'Gemini Helium (High-Volume Speed)', fastId: 'gemini-3.5-flash-lite', fallbackId: 'gemini-4-hydrogen' },
+      { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Balanced)', fastId: 'gemini-3.5-flash-lite', fallbackId: 'gemini-3.5-flash-lite' },
+      { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Ultra-Fast)', fastId: 'gemini-3.5-flash-lite', fallbackId: 'gemini-3.8-flash' }
     ],
     openai: [
-      { id: 'gpt-4.1', label: 'GPT-4.1 (Deep)', fastId: 'gpt-4.1-mini', fallbackId: 'gpt-4.1-mini' },
-      { id: 'gpt-4.1-mini', label: 'GPT-4.1 Mini (Fast)', fastId: 'gpt-4.1-mini', fallbackId: 'gpt-4o-mini' },
-      { id: 'gpt-4o', label: 'GPT-4o', fastId: 'gpt-4o-mini', fallbackId: 'gpt-4o-mini' }
+      { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra (Flagship Coding)', fastId: 'gpt-6-luna', fallbackId: 'gpt-6.2-sol' },
+      { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol (Workhorse)', fastId: 'gpt-6-luna', fallbackId: 'gpt-6.1-terra' },
+      { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra (Balanced)', fastId: 'gpt-6-luna', fallbackId: 'gpt-6-luna' },
+      { id: 'gpt-6-luna', label: 'GPT-6 Luna (Fast & Low-Cost)', fastId: 'gpt-6-luna', fallbackId: 'gpt-6.1-terra' }
     ],
     openrouter: [
-      { id: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4', fastId: 'google/gemini-2.5-flash', fallbackId: 'google/gemini-2.5-pro' },
-      { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro', fastId: 'google/gemini-2.5-flash', fallbackId: 'google/gemini-2.5-flash' },
-      { id: 'deepseek/deepseek-chat-v3-0324', label: 'DeepSeek V3', fastId: 'google/gemini-2.5-flash', fallbackId: 'google/gemini-2.5-flash' }
+      { id: 'google/gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', fastId: 'google/gemini-3.5-flash-lite', fallbackId: 'google/gemini-3.8-flash' },
+      { id: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4', fastId: 'google/gemini-3.5-flash-lite', fallbackId: 'google/gemini-4-hydrogen' },
+      { id: 'deepseek/deepseek-chat-v3-0324', label: 'DeepSeek V3', fastId: 'google/gemini-3.5-flash-lite', fallbackId: 'google/gemini-4-hydrogen' }
     ],
     groq: [
       { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', fastId: 'llama-3.1-8b-instant', fallbackId: 'llama-3.1-8b-instant' },
@@ -621,13 +632,26 @@
     ]
   };
 
-  // Supports both Gemini 4 thinkingLevel (LOW, MEDIUM, HIGH, XHIGH) and Gemini 2.5 thinkingBudget
+  // Automatic migration map for any retired model IDs saved in existing localStorage
+  const LEGACY_MODEL_MIGRATIONS = {
+    'gemini-2.5-pro': 'gemini-4-hydrogen',
+    'gemini-2.5-flash': 'gemini-3.5-flash-lite',
+    'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-2.0-flash': 'gemini-3.5-flash-lite',
+    'gemini-2.0-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-4-argon': 'gemini-4-carbon',
+    'gpt-5': 'gpt-6.2-sol',
+    'gpt-5-mini': 'gpt-6.1-terra',
+    'gpt-5-nano': 'gpt-6-luna',
+    'o3': 'gpt-6.2-sol'
+  };
+
   const THINKING_META = {
-    AUTO:   { label: 'Auto',     neonLevel: 'HIGH',   thinkingBudget: -1 },
-    LOW:    { label: 'Fast',     neonLevel: 'LOW',    thinkingBudget: 1024 },
-    MEDIUM: { label: 'Balanced', neonLevel: 'MEDIUM', thinkingBudget: 8192 },
-    HIGH:   { label: 'Deep',     neonLevel: 'HIGH',   thinkingBudget: 24576 },
-    XHIGH:  { label: 'Max',      neonLevel: 'XHIGH',  thinkingBudget: 32768 }
+    AUTO:   { label: 'Auto',     level: 'HIGH' },
+    LOW:    { label: 'Fast',     level: 'LOW' },
+    MEDIUM: { label: 'Balanced', level: 'MEDIUM' },
+    HIGH:   { label: 'Deep',     level: 'HIGH' },
+    XHIGH:  { label: 'Max',      level: 'XHIGH' }
   };
 
   const VCONTROL_PRESETS = {
@@ -637,7 +661,6 @@
     multilang: 'Build a mobile-first V-CONTROL Multilingual Product Selector with an instant Kannada / Hindi / English language toggle. Guide farmers and dealers through 4 simple questions to pick the right motor starter or dry-run protection panel.'
   };
 
-  // Strict filename sanitizer: blocks leading slashes, .. traversal segments, backslashes, and control chars
   function sanitizeSafeFilename(rawName) {
     const cleaned = String(rawName || '')
       .replace(/\\/g, '/')
@@ -649,7 +672,6 @@
     return cleaned || 'file.txt';
   }
 
-  // Strip ?key=... or &key=... from any stored URL so API keys never leak into localStorage or exports
   function stripApiKeyFromUrl(rawUrl) {
     try {
       const u = new URL(rawUrl);
@@ -660,7 +682,6 @@
     }
   }
 
-  // Attach Gemini API key dynamically at render/playback time without mutating stored URI
   function attachApiKeyToVideoUrl(cleanUrl) {
     const key = state.settings?.apiKey;
     if (!key || !cleanUrl) return cleanUrl;
@@ -682,13 +703,16 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.projects) && parsed.projects.length) {
-          if (!parsed.settings) parsed.settings = { provider: 'gemini', model: 'gemini-4-neon', apiKey: '', pin: '', thinkingLevel: 'AUTO' };
+          if (!parsed.settings) parsed.settings = { provider: 'gemini', model: 'gemini-4-hydrogen', apiKey: '', pin: '', thinkingLevel: 'AUTO' };
           if (!parsed.settings.thinkingLevel) parsed.settings.thinkingLevel = 'AUTO';
+          // Auto-migrate any retired model IDs (e.g., gemini-2.5-flash / gemini-2.5-pro) to current active equivalents
+          if (parsed.settings.model && LEGACY_MODEL_MIGRATIONS[parsed.settings.model]) {
+            parsed.settings.model = LEGACY_MODEL_MIGRATIONS[parsed.settings.model];
+          }
           if (typeof parsed.planFirst !== 'boolean') parsed.planFirst = true;
           parsed.projects.forEach(p => {
             if (!p.files) p.files = {};
             if (!p.assets) p.assets = {};
-            // Migrate any legacy base64 image files into proj.assets and sanitize filenames
             Object.keys(p.files).forEach(fn => {
               const safeFn = sanitizeSafeFilename(fn);
               const val = p.files[fn];
@@ -700,7 +724,6 @@
                 delete p.files[fn];
               }
             });
-            // Deduplicate legacy image messages that stored raw dataUrl inline instead of assetName
             (p.messages || []).forEach(m => {
               if (m.mediaType === 'image' && m.dataUrl && !m.assetName) {
                 const existingAsset = Object.entries(p.assets).find(([, v]) => v === m.dataUrl);
@@ -722,7 +745,7 @@
     return {
       activeProjectId: id,
       planFirst: true,
-      settings: { provider: 'gemini', model: 'gemini-4-neon', apiKey: '', pin: '', thinkingLevel: 'AUTO', driveKey: '', githubOwner: 'raghavjoshi108-glitch', githubRepo: '', githubBranch: 'main', githubPat: '' },
+      settings: { provider: 'gemini', model: 'gemini-4-hydrogen', apiKey: '', pin: '', thinkingLevel: 'AUTO', driveKey: '', githubOwner: 'raghavjoshi108-glitch', githubRepo: '', githubBranch: 'main', githubPat: '' },
       projects: [{
         id,
         name: 'V-Control Starter App',
@@ -733,7 +756,7 @@
         messages: [{
           role: 'assistant',
           time: nowTime(),
-          text: 'Welcome to V-CONTROL AppBuild v4.6.1. Pick a V-Control preset below, tap + for Photos/Camera/Files/Drive/Create/Canvas/Deep Research, or describe the app you want to build.'
+          text: 'Welcome to V-CONTROL AppBuild v4.6.2. Pick a V-Control preset below, tap + for Photos/Camera/Files/Drive/Create/Canvas/Deep Research, or describe the app you want to build.'
         }]
       }]
     };
@@ -745,6 +768,8 @@
   let previewViewport = 'mobile';
   let isBusy = false;
   let busyStatusText = '';
+  let activeRuntimeModel = state.settings.model || 'gemini-4-hydrogen';
+  let lastRequestFailed = false;
   let buildStage = 'idle';
   let activeComposerTool = null;
   let attachedItems = [];
@@ -809,7 +834,7 @@
     }
   }
 
-  // ================= SAFE BACKUP & RESTORE (SECRETS STRIPPED BY DEFAULT) =================
+  // ================= SAFE BACKUP & RESTORE =================
   function exportFullStudioBackup() {
     persist();
     const includeSecrets = Boolean(document.getElementById('backup-include-secrets')?.checked);
@@ -819,7 +844,6 @@
       delete clonedState.settings.githubPat;
       delete clonedState.settings.pin;
     }
-    // Always ensure video URLs in backup are stripped of ?key= query params unless includeSecrets is explicitly checked
     if (!includeSecrets && Array.isArray(clonedState.projects)) {
       clonedState.projects.forEach(p => {
         (p.messages || []).forEach(m => {
@@ -831,7 +855,7 @@
     }
     const payload = {
       app: 'V-CONTROL AppBuild',
-      version: '4.6.1',
+      version: '4.6.2',
       includesSecrets: includeSecrets,
       exportedAt: new Date().toISOString(),
       state: clonedState
@@ -865,6 +889,9 @@
         if (!state.settings.apiKey) state.settings.apiKey = prevSecrets.apiKey;
         if (!state.settings.githubPat) state.settings.githubPat = prevSecrets.githubPat;
         if (!state.settings.pin) state.settings.pin = prevSecrets.pin;
+        if (state.settings.model && LEGACY_MODEL_MIGRATIONS[state.settings.model]) {
+          state.settings.model = LEGACY_MODEL_MIGRATIONS[state.settings.model];
+        }
         persist();
         renderAll();
         toast(`Restored ${state.projects.length} project(s)`);
@@ -1004,7 +1031,19 @@
     await handleDirectPrompt(`Canvas In-Place Edit on ${activeFile}: ${instr}\n\nCurrent content of ${activeFile}:\n${currentCode}`, 'light');
   }
 
-  // ================= VOICE TYPING & PRESETS =================
+  // ================= VOICE TYPING (RIGHT SIDE BUTTON) =================
+  function updateVoiceBtnUI() {
+    const btn = document.getElementById('voice-mic-btn');
+    if (!btn) return;
+    if (isListening) {
+      btn.className = 'p-2 rounded-xl bg-red-500/20 text-red-400 border border-red-500/50 animate-pulse shrink-0 transition';
+      btn.title = 'Listening... Tap to stop';
+    } else {
+      btn.className = 'p-2 rounded-xl ux-elevated text-slate-300 hover:text-white hover:bg-slate-700 shrink-0 transition';
+      btn.title = 'Tap to speak (Voice typing)';
+    }
+  }
+
   function toggleVoiceTyping() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) { toast('Voice typing not supported in this browser'); return; }
@@ -1014,13 +1053,14 @@
     speechRecognition = new SpeechRec();
     speechRecognition.lang = 'en-IN';
     speechRecognition.interimResults = true;
-    speechRecognition.onstart = () => { isListening = true; toast('Listening...'); };
+    speechRecognition.onstart = () => { isListening = true; updateVoiceBtnUI(); toast('Listening...'); };
     speechRecognition.onresult = (e) => {
       let t = '';
       for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
       input.value = (base ? base + ' ' : '') + t.trim();
     };
-    speechRecognition.onend = () => { isListening = false; };
+    speechRecognition.onend = () => { isListening = false; updateVoiceBtnUI(); };
+    speechRecognition.onerror = () => { isListening = false; updateVoiceBtnUI(); };
     speechRecognition.start();
   }
 
@@ -1038,36 +1078,33 @@
     updateHeaderMeta();
   }
 
-  // ================= AUTO MODEL ROUTING & GEMINI 4 THINKING LEVEL =================
+  // ================= AUTO MODEL ROUTING (ONLY CURRENT MODELS) =================
   function resolveModelForTask(taskComplexity) {
     const provider = state.settings.provider || 'gemini';
-    const configuredModel = state.settings.model || 'gemini-4-neon';
+    const configuredModel = state.settings.model || 'gemini-4-hydrogen';
     const thinkingLevel = state.settings.thinkingLevel || 'AUTO';
     const meta = THINKING_META[thinkingLevel] || THINKING_META.AUTO;
 
     if (thinkingLevel !== 'AUTO') {
       return {
         model: configuredModel,
-        neonLevel: meta.neonLevel,
-        thinkingBudget: meta.thinkingBudget
+        level: meta.level
       };
     }
 
-    // Auto routing: fast worker model (e.g., gemini-4-hydrogen) for light edits & plans; deep model for full builds
+    // Auto routing: fast current model (e.g., gemini-3.5-flash-lite) for quick edits/plans; configured model for full builds
     const list = MODEL_CATALOG[provider] || [];
     const entry = list.find(m => m.id === configuredModel);
     if (taskComplexity === 'light') {
-      const fastModel = entry?.fastId || (provider === 'gemini' ? 'gemini-4-hydrogen' : configuredModel);
+      const fastModel = entry?.fastId || (provider === 'gemini' ? 'gemini-3.5-flash-lite' : configuredModel);
       return {
         model: fastModel,
-        neonLevel: 'LOW',
-        thinkingBudget: 1024
+        level: 'LOW'
       };
     }
     return {
       model: configuredModel,
-      neonLevel: 'HIGH',
-      thinkingBudget: 8192
+      level: 'HIGH'
     };
   }
 
@@ -1103,6 +1140,7 @@
     busyStatusText = label;
     const btn = document.getElementById('send-btn');
     if (btn) btn.disabled = busy;
+    updateHeaderMeta();
     renderChat();
   }
 
@@ -1146,6 +1184,7 @@
 
     const isFollowUpEdit = Object.keys(proj.files).length > 0 && rawText.length < 180;
     const complexity = forcedComplexity || (isFollowUpEdit ? 'light' : 'deep');
+    lastRequestFailed = false;
 
     setBusyState(true, tool ? `Running ${tool.label}...` : 'Thinking & generating...');
     try {
@@ -1163,6 +1202,7 @@
         await executeAppBuild(proj, rawText, items, complexity);
       }
     } catch (err) {
+      lastRequestFailed = true;
       proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Error: ' + (err.message || err) });
     } finally {
       isBusy = false;
@@ -1174,7 +1214,10 @@
     }
   }
 
-  async function executeGeminiRequest(modelId, neonLevel, thinkingBudget, systemPrompt, userPrompt, items, useSearch, apiKey) {
+  async function executeGeminiRequest(modelId, thinkingLevel, systemPrompt, userPrompt, items, useSearch, apiKey) {
+    activeRuntimeModel = modelId;
+    updateHeaderMeta();
+
     const parts = [{ text: userPrompt }];
     items.forEach(it => {
       if (it.type === 'image' && it.dataUrl) {
@@ -1190,11 +1233,10 @@
       contents: [{ role: 'user', parts }]
     };
 
-    // Gemini 4 models (e.g., gemini-4-neon, gemini-4-hydrogen) use thinkingLevel; Gemini 2.5 uses thinkingBudget
-    if (/^gemini-4/i.test(modelId)) {
-      body.generationConfig = { thinkingConfig: { thinkingLevel: neonLevel || 'HIGH' } };
-    } else if (thinkingBudget && thinkingBudget > 0 && /2\.5|3/.test(modelId)) {
-      body.generationConfig = { thinkingConfig: { thinkingBudget } };
+    // Current Gemini 4 & 3.5/3.8 models use thinkingLevel (LOW / MEDIUM / HIGH / XHIGH)
+    if (/gemini-(4|helium|3\.8|3\.5)/i.test(modelId)) {
+      const safeLvl = (modelId === 'gemini-3.5-flash-lite' && thinkingLevel === 'XHIGH') ? 'HIGH' : (thinkingLevel || 'HIGH');
+      body.generationConfig = { thinkingConfig: { thinkingLevel: safeLvl } };
     }
 
     if (useSearch) body.tools = [{ googleSearch: {} }];
@@ -1217,17 +1259,20 @@
   async function callModel(systemPrompt, userPrompt, items = [], useSearch = false, taskComplexity = 'deep') {
     const { provider, apiKey } = state.settings;
     if (!apiKey) {
+      activeRuntimeModel = 'demo-template';
+      updateHeaderMeta();
       return demoFallbackResponse(userPrompt);
     }
 
     const routed = resolveModelForTask(taskComplexity);
+    activeRuntimeModel = routed.model;
+    updateHeaderMeta();
 
     if (provider === 'gemini') {
       try {
         return await executeGeminiRequest(
           routed.model,
-          routed.neonLevel,
-          routed.thinkingBudget,
+          routed.level,
           systemPrompt,
           userPrompt,
           items,
@@ -1235,14 +1280,13 @@
           apiKey
         );
       } catch (err) {
-        // Automatic fallback to gemini-2.5-pro (or gemini-2.5-flash for light tasks) if gemini-4-* is unavailable for the key/region
-        if (/^gemini-4/i.test(routed.model)) {
-          const fallbackModel = taskComplexity === 'light' ? 'gemini-2.5-flash' : 'gemini-2.5-pro';
+        // Automatic fallback to active gemini-4-hydrogen (or gemini-3.8-flash) if paid-only Neon/Carbon is unavailable
+        const fallbackModel = routed.model === 'gemini-4-hydrogen' ? 'gemini-3.8-flash' : 'gemini-4-hydrogen';
+        if (routed.model !== fallbackModel) {
           toast(`${routed.model} unavailable — falling back to ${fallbackModel}`);
           return await executeGeminiRequest(
             fallbackModel,
-            routed.neonLevel,
-            routed.thinkingBudget,
+            routed.level,
             systemPrompt,
             userPrompt,
             items,
@@ -1329,9 +1373,13 @@
     if (isBusy) return;
     const proj = getProject();
     if (!proj.pendingPlan) return;
+    lastRequestFailed = false;
     setBusyState(true, 'Building approved Blueprint...');
     try {
       await executeAppBuild(proj, `Build the approved Blueprint: ${JSON.stringify(proj.pendingPlan)}`, [], 'deep');
+    } catch (err) {
+      lastRequestFailed = true;
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Error: ' + (err.message || err) });
     } finally {
       isBusy = false;
       busyStatusText = '';
@@ -1365,7 +1413,7 @@ Do not truncate files.`;
         time: nowTime(),
         type: 'build_card',
         filesBuilt: Object.keys(files),
-        summary: `Built ${Object.keys(files).length} file(s): ${Object.keys(files).join(', ')}`
+        summary: `Built ${Object.keys(files).length} file(s) using ${activeRuntimeModel}: ${Object.keys(files).join(', ')}`
       });
       refreshPreview();
     } else {
@@ -1390,10 +1438,12 @@ Do not truncate files.`;
   async function runCreateImageMode(proj, promptText) {
     const { apiKey } = state.settings;
     if (!apiKey) {
-      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Add your Gemini API key in Vault to generate images with Gemini Image.' });
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Add your Gemini API key in Vault to generate images.' });
       return;
     }
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`;
+    activeRuntimeModel = 'gemini-3-pro-image';
+    updateHeaderMeta();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-image:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1406,7 +1456,6 @@ Do not truncate files.`;
       const assetName = `asset_${Date.now()}.png`;
       if (!proj.assets) proj.assets = {};
       proj.assets[assetName] = dataUrl;
-      // Store only assetName reference in message (no duplicate base64 copy)
       proj.messages.push({
         role: 'assistant',
         time: nowTime(),
@@ -1434,7 +1483,6 @@ Do not truncate files.`;
         const videoUri = pData.response?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri
           || pData.response?.videos?.[0]?.uri;
         if (videoUri) {
-          // Store clean URI WITHOUT ?key= so secrets never leak into localStorage or exports
           const cleanUri = stripApiKeyFromUrl(videoUri);
           const cardPayload = {
             role: 'assistant',
@@ -1442,7 +1490,7 @@ Do not truncate files.`;
             type: 'media_card',
             mediaType: 'video',
             dataUrl: cleanUri,
-            caption: `Veo video ready: "${promptText}"`
+            caption: `Veo 3.1 video ready: "${promptText}"`
           };
           if (msgIndex !== null && proj.messages[msgIndex]) {
             proj.messages[msgIndex] = cardPayload;
@@ -1457,7 +1505,6 @@ Do not truncate files.`;
       }
     }
 
-    // Store resumable pending operation card if still rendering after 2 minutes
     const pendingCard = {
       role: 'assistant',
       time: nowTime(),
@@ -1479,7 +1526,7 @@ Do not truncate files.`;
     const proj = getProject();
     const msg = proj.messages[msgIndex];
     if (!msg || !msg.opName) return;
-    setBusyState(true, 'Checking Veo render status...');
+    setBusyState(true, 'Checking Veo 3.1 render status...');
     try {
       await pollVeoOperation(proj, msg.opName, msg.promptText || 'Veo video', msgIndex);
     } catch (err) {
@@ -1497,30 +1544,34 @@ Do not truncate files.`;
   async function runCreateVideoMode(proj, promptText) {
     const { apiKey } = state.settings;
     if (!apiKey) {
-      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Add your Gemini API key in Vault to generate videos with Veo.' });
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Add your Gemini API key in Vault to generate videos with Veo 3.1.' });
       return;
     }
-    const startUrl = `https://generativelanguage.googleapis.com/v1beta/models/veo-2.0-generate-001:predictLongRunning?key=${encodeURIComponent(apiKey)}`;
+    activeRuntimeModel = 'veo-3.1-generate-001';
+    updateHeaderMeta();
+    const startUrl = `https://generativelanguage.googleapis.com/v1beta/models/veo-3.1-generate-001:predictLongRunning?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(startUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ instances: [{ prompt: promptText }] })
     });
     const op = await res.json();
-    if (!res.ok) throw new Error(op.error?.message || 'Veo video request failed');
+    if (!res.ok) throw new Error(op.error?.message || 'Veo 3.1 video request failed');
 
     const opName = op.name;
     if (!opName) {
-      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Veo job accepted, but no operation ID was returned.' });
+      proj.messages.push({ role: 'assistant', time: nowTime(), text: 'Veo 3.1 job accepted, but no operation ID was returned.' });
       return;
     }
 
-    busyStatusText = 'Rendering Veo video (polling operation)...';
+    busyStatusText = 'Rendering Veo 3.1 video (polling operation)...';
     renderChat();
     await pollVeoOperation(proj, opName, promptText, null);
   }
 
   async function runCreateMusicMode(proj, promptText) {
+    activeRuntimeModel = 'webaudio-synth';
+    updateHeaderMeta();
     const p = (promptText || '').toLowerCase();
     const isMinor = /calm|ambient|dark|mystery|night|slow|deep/.test(p);
     const isFast = /upbeat|fast|energy|alert|action|happy|bright/.test(p);
@@ -1850,7 +1901,13 @@ Do not truncate files.`;
 
   function saveSettings() {
     state.settings.provider = document.getElementById('setting-provider').value;
-    state.settings.model = document.getElementById('setting-model').value.trim() || 'gemini-4-neon';
+    let chosenModel = document.getElementById('setting-model').value.trim() || 'gemini-4-hydrogen';
+    if (LEGACY_MODEL_MIGRATIONS[chosenModel]) {
+      chosenModel = LEGACY_MODEL_MIGRATIONS[chosenModel];
+      toast(`Upgraded retired model ID to ${chosenModel}`);
+    }
+    state.settings.model = chosenModel;
+    activeRuntimeModel = chosenModel;
     const newKey = document.getElementById('setting-apikey').value.trim();
     if (newKey) state.settings.apiKey = newKey;
     document.getElementById('setting-apikey').value = '';
@@ -2016,11 +2073,39 @@ Do not truncate files.`;
   }
 
   function updateHeaderMeta() {
-    const model = state.settings.model || 'gemini-4-neon';
+    const configuredModel = state.settings.model || 'gemini-4-hydrogen';
+    const displayedModel = activeRuntimeModel || configuredModel;
     const speed = THINKING_META[state.settings.thinkingLevel || 'AUTO']?.label || 'Auto';
-    document.getElementById('header-model-meta').textContent = `local workspace · ${model} · ${speed}`;
-    document.getElementById('composer-speed-label').textContent = speed;
     const hasKey = Boolean(state.settings.apiKey);
+
+    document.getElementById('header-model-meta').textContent = `local workspace · ${displayedModel} · ${speed}`;
+    document.getElementById('composer-speed-label').textContent = speed;
+
+    // Top-right corner live model & status badge
+    const cornerName = document.getElementById('corner-model-name');
+    const cornerDot = document.getElementById('corner-status-dot');
+    const cornerText = document.getElementById('corner-status-text');
+    if (cornerName) cornerName.textContent = displayedModel;
+    if (cornerDot && cornerText) {
+      if (!hasKey) {
+        cornerDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        cornerText.className = 'text-[10px] text-amber-300 font-sans font-semibold hidden sm:inline';
+        cornerText.textContent = 'Demo';
+      } else if (isBusy) {
+        cornerDot.className = 'w-2 h-2 rounded-full bg-blue-400 animate-ping shrink-0';
+        cornerText.className = 'text-[10px] text-blue-300 font-sans font-semibold hidden sm:inline';
+        cornerText.textContent = 'Running';
+      } else if (lastRequestFailed) {
+        cornerDot.className = 'w-2 h-2 rounded-full bg-red-400 shrink-0';
+        cornerText.className = 'text-[10px] text-red-300 font-sans font-semibold hidden sm:inline';
+        cornerText.textContent = 'Error';
+      } else {
+        cornerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+        cornerText.className = 'text-[10px] text-emerald-300 font-sans font-semibold hidden sm:inline';
+        cornerText.textContent = 'Live';
+      }
+    }
+
     const pill = document.getElementById('vault-status-pill');
     pill.className = hasKey ? 'flex items-center gap-1 text-emerald-400' : 'flex items-center gap-1 text-amber-400';
     pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${hasKey ? 'bg-emerald-400' : 'bg-amber-400'}"></span> ${hasKey ? 'AI Live' : 'Demo Mode'}`;
@@ -2104,7 +2189,7 @@ Do not truncate files.`;
       if (m.type === 'veo_pending_card') {
         return `
           <div class="p-4 rounded-2xl ux-surface border border-amber-500/40 space-y-2.5 max-w-md">
-            <div class="text-xs font-bold text-amber-300">Veo Video Still Rendering</div>
+            <div class="text-xs font-bold text-amber-300">Veo 3.1 Video Still Rendering</div>
             <div class="text-xs ux-text-sec">Prompt: "${escHtml(m.promptText || '')}"</div>
             <button data-resume-veo="${idx}" class="px-3.5 py-1.5 rounded-xl ux-btn-primary text-xs font-semibold">
               Check &amp; Resume Video Download
@@ -2161,7 +2246,7 @@ Do not truncate files.`;
 
   function renderVaultTab() {
     const prov = state.settings.provider || 'gemini';
-    const mod = state.settings.model || 'gemini-4-neon';
+    const mod = state.settings.model || 'gemini-4-hydrogen';
     document.getElementById('setting-provider').value = prov;
     populateModelPresetDropdown(prov, mod);
     document.getElementById('setting-model').value = mod;

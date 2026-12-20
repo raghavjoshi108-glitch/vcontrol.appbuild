@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vcontrol-appbuild-v4.6.1';
+const CACHE_NAME = 'vcontrol-appbuild-v4.6.2';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 const CDN = [
   'https://cdn.tailwindcss.com',
